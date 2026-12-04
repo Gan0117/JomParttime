@@ -16,6 +16,10 @@ import { Button } from "@/frontend/components/ui/button";
 import { Textarea } from "@/frontend/components/ui/textarea";
 import { ExtractionPreviewCard } from "@/frontend/components/bot/ExtractionPreviewCard";
 import { ScheduleDiffCard } from "@/frontend/components/bot/ScheduleDiffCard";
+import {
+  TelegramConnectCard,
+  type TelegramStatusDto,
+} from "@/frontend/components/bot/TelegramConnectCard";
 import { ApiClientError, apiClient } from "@/frontend/lib/api-client";
 import { cn } from "@/frontend/lib/utils";
 import type {
@@ -29,6 +33,7 @@ import type {
 
 interface ChatCaptureInputProps {
   initialCaptures: JobCaptureDto[];
+  initialTelegramStatus: TelegramStatusDto;
 }
 
 const SOURCE_OPTIONS: Array<{ value: JobCaptureSourceValue; label: string }> = [
@@ -69,7 +74,10 @@ function StatusBadge({ status }: { status: CommitmentStatusValue }) {
   );
 }
 
-export function ChatCaptureInput({ initialCaptures }: ChatCaptureInputProps) {
+export function ChatCaptureInput({
+  initialCaptures,
+  initialTelegramStatus,
+}: ChatCaptureInputProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [captures, setCaptures] = useState<JobCaptureDto[]>(initialCaptures);
   const [source, setSource] = useState<JobCaptureSourceValue>("WHATSAPP");
@@ -225,6 +233,8 @@ export function ChatCaptureInput({ initialCaptures }: ChatCaptureInputProps) {
       </div>
 
       <div className="space-y-6">
+        <TelegramConnectCard initialStatus={initialTelegramStatus} />
+
         <section className="rounded-[20px] border border-[#e5e7eb] bg-white p-5 sm:p-6">
           <div className="mb-4">
             <span className="mb-2 block text-sm font-medium text-[#111827]">

@@ -1,8 +1,8 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-04 20:22 MYT  
-**Current Sprint / Phase:** P1 Core Complete + `ILMU_USE_MOCK` Dev Toggle (Merged to `main`)  
-**Build Status:** Passing (`npm test` 11/11, `npx tsc --noEmit`, `npm run lint`, `npm run build` all exited 0)
+**Last updated:** 2026-12-04 20:56 MYT  
+**Current Sprint / Phase:** P1 Enhancement — Automated Telegram Bot Webhook (`Completed & Merged to main`)  
+**Build Status:** Passing (`npm test` 14/14, `npx tsc --noEmit`, `npm run lint`, `npm run build` all exited 0)
 
 ## 1. Module Status Overview
 | Module | Owner | Branch | Status | Notes |
@@ -41,6 +41,9 @@
 - **Supabase Dashboard:** Ensure email confirmation is disabled for MVP and private Storage buckets `comcards` and `attendance` are created.
 
 ## 5. API, Schema & Environment Changes
+- **Telegram Bot Webhook APIs (P1 Enhancement):**
+  - `POST /api/webhooks/telegram`: Verifies `x-telegram-bot-api-secret-token` (when `TELEGRAM_WEBHOOK_SECRET` is set), links/unlinks via `/start <token>`, `/link <token>`, `/unlink`, and captures forwarded job messages via ILMU AI + conflict/change detection into `JobCapture(source: "TELEGRAM", commitmentStatus: "PENDING_CONFIRMATION")`.
+  - `GET` & `DELETE /api/profile/worker/telegram`: Worker connection status, deep link, `/start <token>` fallback, and unlink.
 - **Attendance & PIC Verification APIs (P1-M5):**
   - `GET /api/attendance` & `GET /api/attendance/[id]` (where `[id]` = `applicationId`): Worker's accepted shifts & signed watermarked photo URLs.
   - `POST /api/attendance/[id]/check-in` & `POST /api/attendance/[id]/check-out` (`runtime = "nodejs"`, where `[id]` = `applicationId`): Server MYT timestamp, SHA-256 raw hash, `sharp`+SVG watermark, private `attendance` bucket storage, `verifiedHours` calculation.
@@ -72,6 +75,15 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-04 20:35 MYT — P1 / Antigravity — Automated Telegram Bot Webhook (`@JomParttimeBot`)
+- **Branch:** `feature/p1-telegram-bot` → `main` (`Completed & Merged to main`)
+- **Implemented:** Added `WorkerProfile.telegramChatId @unique` + Prisma migration `20261204123400_add_telegram_chat_id`, pure command/reply helpers (`shared/lib/telegram-utils.ts`), `telegram.service.ts` (linking/unlinking + automated ILMU AI extraction, conflict check, schedule change detection, and `PENDING_CONFIRMATION` `JobCapture` creation with manual fallback), `/api/webhooks/telegram`, `/api/profile/worker/telegram`, `TelegramConnectCard` mounted on `/bot`, and 3 unit tests (`tests/telegram.test.ts`).
+- **Files Created:** `prisma/migrations/20261204123400_add_telegram_chat_id/migration.sql`, `shared/lib/telegram-utils.ts`, `backend/services/telegram.service.ts`, `app/api/webhooks/telegram/route.ts`, `app/api/profile/worker/telegram/route.ts`, `frontend/components/bot/TelegramConnectCard.tsx`, `tests/telegram.test.ts`.
+- **Files Modified:** `prisma/schema.prisma`, `.env.example`, `frontend/components/bot/ChatCaptureInput.tsx`, `app/bot/page.tsx`, `team_log.md`.
+- **API / Schema / Env Changes:** Added `WorkerProfile.telegramChatId`, `POST /api/webhooks/telegram`, `GET/DELETE /api/profile/worker/telegram`, and `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` in `.env.example`.
+- **Validation:** `prisma migrate deploy` (exit 0), `npm test` (14/14 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
+- **Known Issues / Next Dependency:** `npx prisma generate` hit Windows `EPERM` on `query_engine-windows.dll.node` because an external `next dev` process held a lock on the DLL; stop any running `next dev` and run `npx prisma generate` if needed, and register the webhook URL with Telegram BotFather (`setWebhook`) for live testing.
 
 ### 2026-12-04 20:22 MYT — P1 / Antigravity — Add `ILMU_USE_MOCK` Toggle for Local Dev
 - **Branch:** `feature/p1-ilmu-mock-toggle` → `main`

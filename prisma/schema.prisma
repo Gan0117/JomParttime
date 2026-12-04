@@ -96,6 +96,7 @@ model WorkerProfile {
   portfolioUrls    String[] @default([])
   passportToken    String   @unique @default(cuid())
   isPassportPublic Boolean  @default(true)
+  telegramChatId   String?  @unique
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
