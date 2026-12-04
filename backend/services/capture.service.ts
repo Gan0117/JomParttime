@@ -7,6 +7,7 @@ import {
   extractExternalJobWithIlmu,
   IlmuServiceError,
 } from "@/backend/services/ilmu.service";
+import { expandExtractedJobDates } from "@/shared/lib/capture-dates";
 import { MALAYSIA_TIMEZONE } from "@/shared/constants";
 import {
   buildMytDateTime,
@@ -255,35 +256,61 @@ export async function getWorkerCapture(
   return toJobCaptureDto(capture);
 }
 
+export async function createCapturesBatch(
+  userId: string,
+  input: CreateCaptureInput
+): Promise<JobCaptureDto[]> {
+  const workerId = await getWorkerProfileIdOrThrow(userId);
+  const dates = expandExtractedJobDates({
+    jobDate: input.jobDate ?? null,
+    endDate: input.endDate ?? null,
+    jobDates: input.jobDates ?? [],
+  });
+
+  const targetDates = dates.length > 0 ? dates : [null];
+  const createdList: JobCaptureDto[] = [];
+
+  for (const dateStr of targetDates) {
+    const { startAt, endAt } = dateStr
+      ? resolveStartEndFromFields({
+          ...input,
+          jobDate: dateStr,
+        })
+      : { startAt: null, endAt: null };
+
+    const created = await prisma.jobCapture.create({
+      data: {
+        workerId,
+        source: input.source,
+        originalText: input.originalText ?? null,
+        extractedData: {},
+        commitmentStatus: "PENDING_CONFIRMATION",
+        jobTitle: input.jobTitle ?? null,
+        companyName: input.companyName ?? null,
+        venue: input.venue ?? null,
+        startAt,
+        endAt,
+        hourlyRate:
+          input.hourlyRate !== undefined && input.hourlyRate !== null
+            ? new Prisma.Decimal(input.hourlyRate)
+            : null,
+        dressCode: input.dressCode ?? null,
+        reportingInstructions: input.reportingInstructions ?? null,
+      },
+    });
+
+    createdList.push(toJobCaptureDto(created));
+  }
+
+  return createdList;
+}
+
 export async function createCapture(
   userId: string,
   input: CreateCaptureInput
 ): Promise<JobCaptureDto> {
-  const workerId = await getWorkerProfileIdOrThrow(userId);
-  const { startAt, endAt } = resolveStartEndFromFields(input);
-
-  const created = await prisma.jobCapture.create({
-    data: {
-      workerId,
-      source: input.source,
-      originalText: input.originalText ?? null,
-      extractedData: {},
-      commitmentStatus: "PENDING_CONFIRMATION",
-      jobTitle: input.jobTitle ?? null,
-      companyName: input.companyName ?? null,
-      venue: input.venue ?? null,
-      startAt,
-      endAt,
-      hourlyRate:
-        input.hourlyRate !== undefined && input.hourlyRate !== null
-          ? new Prisma.Decimal(input.hourlyRate)
-          : null,
-      dressCode: input.dressCode ?? null,
-      reportingInstructions: input.reportingInstructions ?? null,
-    },
-  });
-
-  return toJobCaptureDto(created);
+  const [first] = await createCapturesBatch(userId, input);
+  return first;
 }
 
 export async function runCaptureExtraction(
@@ -423,12 +450,20 @@ export async function extractDirectJobPreview(
         requiresConfirmation: true,
       };
 
-  let conflicts: ScheduleConflictItem[] = [];
-  if (extraction.jobDate && extraction.startTime && extraction.endTime) {
-    const startAt = buildMytDateTime(extraction.jobDate, extraction.startTime);
-    const endAt = buildMytDateTime(extraction.jobDate, extraction.endTime);
-    if (endAt > startAt) {
-      conflicts = await detectCaptureConflicts(workerId, startAt, endAt);
+  const conflicts: ScheduleConflictItem[] = [];
+  const dates = expandExtractedJobDates(extraction);
+  if (dates.length > 0 && extraction.startTime && extraction.endTime) {
+    for (const dateStr of dates) {
+      const startAt = buildMytDateTime(dateStr, extraction.startTime);
+      const endAt = buildMytDateTime(dateStr, extraction.endTime);
+      if (endAt > startAt) {
+        const dayConflicts = await detectCaptureConflicts(
+          workerId,
+          startAt,
+          endAt
+        );
+        conflicts.push(...dayConflicts);
+      }
     }
   }
 

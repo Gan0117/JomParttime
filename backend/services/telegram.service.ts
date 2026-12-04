@@ -10,6 +10,7 @@ import {
   detectScheduleChangeWithIlmu,
   extractExternalJobWithIlmu,
 } from "@/backend/services/ilmu.service";
+import { expandExtractedJobDates } from "@/shared/lib/capture-dates";
 import {
   canUseTelegramInlineUrl,
   formatTelegramCaptureReply,
@@ -222,7 +223,7 @@ export async function handleTelegramUpdate(
 
   const referenceNowMyt = getMytReferenceTimestamp();
   let extraction: ExternalJobExtractionResult | null = null;
-  let conflicts: ScheduleConflictItem[] = [];
+  const conflicts: ScheduleConflictItem[] = [];
   let scheduleChange: ScheduleChangeDetectionResult | null = null;
 
   try {
@@ -234,31 +235,82 @@ export async function handleTelegramUpdate(
     extraction = null;
   }
 
-  let startAt: Date | null = null;
-  let endAt: Date | null = null;
+  const dates = extraction ? expandExtractedJobDates(extraction) : [];
+  const extractedDataJson = (extraction ?? {}) as unknown as Prisma.InputJsonValue;
 
-  if (extraction?.jobDate && extraction.startTime && extraction.endTime) {
-    const candidateStart = buildMytDateTime(
-      extraction.jobDate,
-      extraction.startTime
-    );
-    const candidateEnd = buildMytDateTime(
-      extraction.jobDate,
-      extraction.endTime
-    );
-    if (
-      !Number.isNaN(candidateStart.getTime()) &&
-      !Number.isNaN(candidateEnd.getTime()) &&
-      candidateEnd > candidateStart
-    ) {
-      startAt = candidateStart;
-      endAt = candidateEnd;
-      try {
-        conflicts = await detectCaptureConflicts(worker.id, startAt, endAt);
-      } catch {
-        conflicts = [];
+  if (dates.length > 0) {
+    for (const dateStr of dates) {
+      let startAt: Date | null = null;
+      let endAt: Date | null = null;
+
+      if (extraction?.startTime && extraction?.endTime) {
+        const candidateStart = buildMytDateTime(dateStr, extraction.startTime);
+        const candidateEnd = buildMytDateTime(dateStr, extraction.endTime);
+        if (
+          !Number.isNaN(candidateStart.getTime()) &&
+          !Number.isNaN(candidateEnd.getTime()) &&
+          candidateEnd > candidateStart
+        ) {
+          startAt = candidateStart;
+          endAt = candidateEnd;
+          try {
+            const dayConflicts = await detectCaptureConflicts(
+              worker.id,
+              startAt,
+              endAt
+            );
+            conflicts.push(...dayConflicts);
+          } catch {
+            // Ignore conflict check errors so capture still succeeds
+          }
+        }
       }
+
+      await prisma.jobCapture.create({
+        data: {
+          workerId: worker.id,
+          source: "TELEGRAM",
+          originalText: command.text,
+          extractedData: extractedDataJson,
+          // Strict Human-in-the-Loop: never auto-confirm from webhook
+          commitmentStatus: "PENDING_CONFIRMATION",
+          jobTitle: extraction?.jobTitle ?? null,
+          companyName: extraction?.companyName ?? null,
+          venue: extraction?.venue ?? null,
+          startAt,
+          endAt,
+          hourlyRate:
+            extraction?.hourlyRate !== null &&
+            extraction?.hourlyRate !== undefined
+              ? new Prisma.Decimal(extraction.hourlyRate)
+              : null,
+          dressCode: extraction?.dressCode ?? null,
+          reportingInstructions: extraction?.reportingInstructions ?? null,
+        },
+      });
     }
+  } else {
+    await prisma.jobCapture.create({
+      data: {
+        workerId: worker.id,
+        source: "TELEGRAM",
+        originalText: command.text,
+        extractedData: extractedDataJson,
+        // Strict Human-in-the-Loop: never auto-confirm from webhook
+        commitmentStatus: "PENDING_CONFIRMATION",
+        jobTitle: extraction?.jobTitle ?? null,
+        companyName: extraction?.companyName ?? null,
+        venue: extraction?.venue ?? null,
+        startAt: null,
+        endAt: null,
+        hourlyRate:
+          extraction?.hourlyRate !== null && extraction?.hourlyRate !== undefined
+            ? new Prisma.Decimal(extraction.hourlyRate)
+            : null,
+        dressCode: extraction?.dressCode ?? null,
+        reportingInstructions: extraction?.reportingInstructions ?? null,
+      },
+    });
   }
 
   try {
@@ -289,30 +341,9 @@ export async function handleTelegramUpdate(
     scheduleChange = null;
   }
 
-  await prisma.jobCapture.create({
-    data: {
-      workerId: worker.id,
-      source: "TELEGRAM",
-      originalText: command.text,
-      extractedData: (extraction ?? {}) as unknown as Prisma.InputJsonValue,
-      // Strict Human-in-the-Loop: never auto-confirm from webhook
-      commitmentStatus: "PENDING_CONFIRMATION",
-      jobTitle: extraction?.jobTitle ?? null,
-      companyName: extraction?.companyName ?? null,
-      venue: extraction?.venue ?? null,
-      startAt,
-      endAt,
-      hourlyRate:
-        extraction?.hourlyRate !== null && extraction?.hourlyRate !== undefined
-          ? new Prisma.Decimal(extraction.hourlyRate)
-          : null,
-      dressCode: extraction?.dressCode ?? null,
-      reportingInstructions: extraction?.reportingInstructions ?? null,
-    },
-  });
-
   const replyText = formatTelegramCaptureReply({
     extraction,
+    dates,
     conflicts,
     scheduleChange,
     botPageUrl,

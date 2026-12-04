@@ -28,6 +28,8 @@ export const externalJobExtractionSchema = z.object({
   jobTitle: z.string().trim().nullable().default(null),
   companyName: z.string().trim().nullable().default(null),
   jobDate: dateStringSchema.nullable().default(null),
+  endDate: dateStringSchema.nullable().optional().default(null),
+  jobDates: z.array(dateStringSchema).optional().default([]),
   startTime: timeStringSchema.nullable().default(null),
   endTime: timeStringSchema.nullable().default(null),
   venue: z.string().trim().nullable().default(null),
@@ -82,6 +84,8 @@ export const editableCaptureFieldsSchema = z
     companyName: z.string().trim().max(160).nullable().optional(),
     venue: z.string().trim().max(240).nullable().optional(),
     jobDate: dateStringSchema.nullable().optional(),
+    endDate: dateStringSchema.nullable().optional(),
+    jobDates: z.array(dateStringSchema).optional(),
     startTime: timeStringSchema.nullable().optional(),
     endTime: timeStringSchema.nullable().optional(),
     hourlyRate: z

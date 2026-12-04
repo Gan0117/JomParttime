@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { AuthError, requireRole } from "@/backend/auth/session";
 import { fail, ok } from "@/backend/http/api-response";
 import {
-  createCapture,
+  createCapturesBatch,
   listWorkerCaptures,
 } from "@/backend/services/capture.service";
 import { createCaptureSchema } from "@/shared/validations/capture";
@@ -40,8 +40,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const capture = await createCapture(user.id, parsed.data);
-    return ok({ capture }, 201);
+    const captures = await createCapturesBatch(user.id, parsed.data);
+    return ok({ capture: captures[0], captures }, 201);
   } catch (error) {
     if (error instanceof AuthError) {
       return fail(error.code, error.message, error.status);

@@ -1,8 +1,8 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-04 21:25 MYT  
-**Current Sprint / Phase:** Temporary `/` Redirect for Live Vercel Testing (`main`)  
-**Build Status:** Passing (`npx tsc --noEmit`, `npm run lint`, `npm run build` all exited 0)
+**Last updated:** 2026-12-04 22:03 MYT  
+**Current Sprint / Phase:** P1 Fix — Multi-Day Shift Capture (`fix/p1-multiday-bot-capture` → `main`)  
+**Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
 | Module | Owner | Branch | Status | Notes |
@@ -75,6 +75,15 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-04 22:03 MYT — P1 / Antigravity — Multi-Day Shift Capture Fix (`ILMU AI` + Telegram + `/bot` UI)
+- **Branch:** `fix/p1-multiday-bot-capture` → `main`
+- **Implemented:** Added `endDate` and `jobDates` to `shared/validations/capture.ts`, pure date-range expander `expandExtractedJobDates` (`shared/lib/capture-dates.ts`, 14-day cap), updated `EXTERNAL_JOB_SYSTEM_PROMPT` & `ILMU_USE_MOCK` for multi-day ranges & `RM/day` pay, updated `telegram.service.ts` + `formatTelegramCaptureReply` to persist 1 `PENDING_CONFIRMATION` `JobCapture` per shift day with multi-day summary/conflict warnings, updated `capture.service.ts` + `POST /api/captures` (`createCapturesBatch` returning `{ capture, captures }`), added End Date + multi-day badge to `ExtractionPreviewCard.tsx`, and added 7 unit tests (`tests/capture-dates.test.ts` + `tests/telegram.test.ts`).
+- **Files Created:** `shared/lib/capture-dates.ts`, `tests/capture-dates.test.ts`.
+- **Files Modified:** `shared/validations/capture.ts`, `shared/lib/telegram-utils.ts`, `backend/services/ilmu.service.ts`, `backend/services/capture.service.ts`, `backend/services/telegram.service.ts`, `app/api/captures/route.ts`, `frontend/components/bot/ExtractionPreviewCard.tsx`, `frontend/components/bot/ChatCaptureInput.tsx`, `tests/telegram.test.ts`, `team_log.md`.
+- **API / Schema / Env Changes:** `POST /api/captures` now accepts optional `endDate`/`jobDates` and returns `{ capture, captures }` (zero Prisma schema changes).
+- **Validation:** `npm test` (21/21 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
+- **Known Issues / Next Dependency:** `None`
 
 ### 2026-12-04 21:25 MYT — P1 / Antigravity — Temporary `/` Redirect Until P2 Landing Page Merges
 - **Branch:** `main`

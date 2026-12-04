@@ -39,6 +39,8 @@ describe("Telegram Bot Command & Reply Helpers", () => {
         jobTitle: "Event Crew",
         companyName: null,
         jobDate: "2026-12-05",
+        endDate: null,
+        jobDates: [],
         startTime: "10:00",
         endTime: "18:00",
         venue: "Mid Valley Megamall",
@@ -88,5 +90,49 @@ describe("Telegram Bot Command & Reply Helpers", () => {
     assert.ok(reply.includes("http://localhost:3000/bot"));
     assert.equal(canUseTelegramInlineUrl("http://localhost:3000/bot"), false);
     assert.equal(canUseTelegramInlineUrl("https://jomparttime.my/bot"), true);
+  });
+
+  it("formats multi-day shift summary clearly", () => {
+    const reply = formatTelegramCaptureReply({
+      extraction: {
+        documentType: "EXTERNAL_JOB_COMMITMENT",
+        jobTitle: "Event Crew",
+        companyName: null,
+        jobDate: "2026-12-11",
+        endDate: "2026-12-14",
+        jobDates: [
+          "2026-12-11",
+          "2026-12-12",
+          "2026-12-13",
+          "2026-12-14",
+        ],
+        startTime: "10:00",
+        endTime: "22:00",
+        venue: "SKS City Mall",
+        address: null,
+        hourlyRate: null,
+        totalPayment: 150,
+        currency: "MYR",
+        dressCode: null,
+        reportingInstructions: null,
+        requiredSkills: [],
+        contactPerson: null,
+        contactInformation: null,
+        sourceLanguage: ["English"],
+        commitmentStatus: "PENDING_CONFIRMATION",
+        missingFields: [],
+        ambiguities: [],
+        confidence: 0.92,
+        requiresUserConfirmation: true,
+      },
+      conflicts: [],
+      scheduleChange: null,
+      botPageUrl: "https://jom-parttime.vercel.app/bot",
+    });
+
+    assert.ok(reply.includes("4 Shifts Captured (Pending Confirmation)"));
+    assert.ok(reply.includes("2026-12-11 to 2026-12-14 (4 days)"));
+    assert.ok(reply.includes("10:00–22:00 MYT (daily)"));
+    assert.ok(reply.includes("MYR 150/day"));
   });
 });

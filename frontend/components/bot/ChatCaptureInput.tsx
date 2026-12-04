@@ -378,18 +378,21 @@ export function ChatCaptureInput({
             originalText={originalText}
             extraction={extraction}
             initialConflicts={previewConflicts}
-            onSaved={(saved, conflicts) => {
-              setCaptures((prev) => [saved, ...prev]);
+            onSaved={(savedList, conflicts) => {
+              setCaptures((prev) => [...savedList, ...prev]);
               setPreviewOpen(false);
               setExtraction(null);
               setOriginalText("");
               setScreenshot(null);
+              const count = savedList.length;
+              const isConfirmed =
+                savedList[0]?.commitmentStatus === "CONFIRMED";
               setBannerMessage(
                 conflicts.length > 0
-                  ? "Saved with schedule conflict warning."
-                  : saved.commitmentStatus === "CONFIRMED"
-                    ? "Confirmed shift added to your calendar."
-                    : "Saved as pending confirmation."
+                  ? `Saved ${count} shift${count > 1 ? "s" : ""} with schedule conflict warning.`
+                  : isConfirmed
+                    ? `Confirmed ${count} shift${count > 1 ? "s" : ""} added to your calendar.`
+                    : `Saved ${count} shift${count > 1 ? "s" : ""} as pending confirmation.`
               );
             }}
             onDiscard={() => {
