@@ -1,0 +1,263 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  WORKER
+  EMPLOYER
+}
+
+enum JobStatus {
+  DRAFT
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+enum ApplicationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum JobCaptureSource {
+  WHATSAPP
+  TELEGRAM
+  OTHER
+}
+
+enum CommitmentStatus {
+  PENDING_CONFIRMATION
+  CONFIRMED
+  CONFLICTED
+  CANCELLED
+  COMPLETED
+}
+
+enum AttendanceStatus {
+  NOT_STARTED
+  CHECKED_IN
+  CHECKED_OUT
+  VERIFIED
+  FLAGGED_FOR_REVIEW
+}
+
+enum AttendanceEventType {
+  CHECK_IN
+  CHECK_OUT
+}
+
+enum AttendanceVerificationStatus {
+  PENDING
+  VERIFIED
+  FLAGGED
+}
+
+enum ReviewDirection {
+  WORKER_TO_EMPLOYER
+  EMPLOYER_TO_WORKER
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String?
+  fullName     String
+  role         UserRole
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  workerProfile   WorkerProfile?
+  employerProfile EmployerProfile?
+
+  @@index([role])
+}
+
+model WorkerProfile {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  headline         String?
+  bio              String?
+  phone            String?
+  languages        String[] @default([])
+  skills           String[] @default([])
+  heightCm         Float?
+  weightKg         Float?
+  comCardUrl       String?
+  resumeUrl        String?
+  portfolioUrls    String[] @default([])
+  passportToken    String   @unique @default(cuid())
+  isPassportPublic Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applications Application[]
+  jobCaptures  JobCapture[]
+  attendance   Attendance[]
+  reviews      Review[]      @relation("WorkerReviews")
+
+  @@index([isPassportPublic])
+}
+
+model EmployerProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  companyName String
+  description String?
+  industry    String?
+  phone       String?
+  website     String?
+  logoUrl     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobs    Job[]
+  reviews Review[] @relation("EmployerReviews")
+}
+
+model Job {
+  id              String    @id @default(cuid())
+  employerId      String
+  title           String
+  description     String
+  category        String?
+  venue           String
+  address         String?
+  latitude        Float?
+  longitude       Float?
+  startAt         DateTime
+  endAt           DateTime
+  hourlyRate      Decimal?  @db.Decimal(10, 2)
+  totalPayment    Decimal?  @db.Decimal(10, 2)
+  currency        String    @default("MYR")
+  requiredWorkers Int       @default(1)
+  dressCode       String?
+  instructions    String?
+  status          JobStatus @default(DRAFT)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  employer     EmployerProfile @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  applications Application[]
+
+  @@index([employerId])
+  @@index([status])
+  @@index([startAt, endAt])
+  @@index([category])
+}
+
+model Application {
+  id        String            @id @default(cuid())
+  jobId     String
+  workerId  String
+  status    ApplicationStatus @default(PENDING)
+  appliedAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  job        Job           @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  worker     WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  attendance Attendance?
+  reviews    Review[]
+
+  @@unique([jobId, workerId])
+  @@index([jobId, status])
+  @@index([workerId, status])
+}
+
+model JobCapture {
+  id                    String           @id @default(cuid())
+  workerId              String
+  source                JobCaptureSource
+  originalText          String?
+  sourceImageUrl        String?
+  extractedData         Json
+  commitmentStatus      CommitmentStatus @default(PENDING_CONFIRMATION)
+  matchedApplicationId  String?
+  jobTitle              String?
+  companyName           String?
+  venue                 String?
+  startAt               DateTime?
+  endAt                 DateTime?
+  hourlyRate            Decimal?         @db.Decimal(10, 2)
+  dressCode             String?
+  reportingInstructions String?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  worker WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+
+  @@index([workerId, commitmentStatus])
+  @@index([startAt, endAt])
+}
+
+model Attendance {
+  id                  String                       @id @default(cuid())
+  applicationId       String                       @unique
+  workerId            String
+  status              AttendanceStatus             @default(NOT_STARTED)
+  checkInAt           DateTime?
+  checkOutAt          DateTime?
+  checkInImageUrl     String?
+  checkOutImageUrl    String?
+  checkInOriginalUrl  String?
+  checkOutOriginalUrl String?
+  checkInLatitude     Float?
+  checkInLongitude    Float?
+  checkOutLatitude    Float?
+  checkOutLongitude   Float?
+  checkInVenue        String?
+  checkOutVenue       String?
+  checkInImageHash    String?
+  checkOutImageHash   String?
+  verifiedHours       Decimal?                     @db.Decimal(8, 2)
+  verificationStatus  AttendanceVerificationStatus @default(PENDING)
+  verifiedByUserId    String?
+  verifiedAt          DateTime?
+  verificationNote    String?
+  createdAt           DateTime                     @default(now())
+  updatedAt           DateTime                     @updatedAt
+
+  application Application   @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  worker      WorkerProfile @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  reviews     Review[]
+
+  @@index([workerId])
+  @@index([status])
+  @@index([verificationStatus])
+}
+
+model Review {
+  id            String          @id @default(cuid())
+  attendanceId  String
+  applicationId String
+  authorUserId  String
+  workerId      String
+  employerId    String
+  direction     ReviewDirection
+  rating        Int
+  tags          String[]        @default([])
+  comment       String?
+  isPublished   Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  attendance  Attendance      @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  application Application     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  worker      WorkerProfile   @relation("WorkerReviews", fields: [workerId], references: [id], onDelete: Cascade)
+  employer    EmployerProfile @relation("EmployerReviews", fields: [employerId], references: [id], onDelete: Cascade)
+
+  @@unique([attendanceId, direction])
+  @@index([workerId, isPublished])
+  @@index([employerId, isPublished])
+  @@index([attendanceId])
+}

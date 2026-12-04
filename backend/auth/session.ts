@@ -1,0 +1,65 @@
+import "server-only";
+import { Prisma, UserRole } from "@prisma/client";
+import { prisma } from "@/backend/db/prisma";
+import { createSupabaseServerClient } from "@/backend/supabase/server";
+
+export type CurrentUser = Prisma.UserGetPayload<{
+  include: {
+    workerProfile: true;
+    employerProfile: true;
+  };
+}>;
+
+export class AuthError extends Error {
+  readonly code: string;
+  readonly status: number;
+
+  constructor(code: string, message: string, status: number) {
+    super(message);
+    this.name = "AuthError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user: authUser },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (error || !authUser?.email) {
+    return null;
+  }
+
+  return prisma.user.findUnique({
+    where: { email: authUser.email },
+    include: {
+      workerProfile: true,
+      employerProfile: true,
+    },
+  });
+}
+
+export async function requireRole(
+  allowedRoles: UserRole | UserRole[]
+): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    throw new AuthError("UNAUTHORIZED", "Authentication required.", 401);
+  }
+
+  const roles = Array.isArray(allowedRoles) ? allowedRoles : [allowedRoles];
+
+  if (!roles.includes(user.role)) {
+    throw new AuthError(
+      "FORBIDDEN",
+      "You do not have permission to perform this action.",
+      403
+    );
+  }
+
+  return user;
+}
