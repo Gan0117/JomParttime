@@ -1,19 +1,11 @@
-// Temporary redirect until P2 merges the Landing Page (feature/p2-layout). Safe for P2 to overwrite.
-import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/backend/auth/session";
+import { LandingPage } from "@/frontend/components/layout/LandingPage";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
+  // Public page: an auth/DB hiccup must never block the landing page.
   const user = await getCurrentUser().catch(() => null);
 
-  if (!user) {
-    redirect("/login");
-  }
-
-  if (user.role === "WORKER") {
-    redirect("/calendar");
-  }
-
-  redirect("/login");
+  return <LandingPage signedInName={user?.fullName ?? null} />;
 }

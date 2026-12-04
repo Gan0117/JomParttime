@@ -1,0 +1,30 @@
+import { MobileTabBar } from "@/frontend/components/layout/MobileTabBar";
+import { TopNav } from "@/frontend/components/layout/TopNav";
+import type { ShellRole } from "@/frontend/components/layout/nav-config";
+
+export interface AppShellUser {
+  role: ShellRole;
+  fullName: string;
+  companyName?: string | null;
+}
+
+/**
+ * Role-aware authenticated shell (desktop top nav + mobile bottom tab bar).
+ * Used by `app/(dashboard)/layout.tsx`; reusable by routes outside the
+ * `(dashboard)` group (e.g. `/bot`) via their own layout.
+ */
+export function AppShell({ user, children }: { user: AppShellUser; children: React.ReactNode }) {
+  const subtitle =
+    user.role === "EMPLOYER"
+      ? `Employer · ${user.companyName ?? "Company"}`
+      : "Worker";
+
+  return (
+    <div className="min-h-screen bg-white">
+      <TopNav role={user.role} displayName={user.fullName} subtitle={subtitle} />
+      {/* Bottom padding keeps content clear of the 64px mobile tab bar. */}
+      <div className="pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
+      <MobileTabBar role={user.role} />
+    </div>
+  );
+}

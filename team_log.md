@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-04 22:51 MYT  
-**Current Sprint / Phase:** P1 Enhancement — Employer / PIC Mode for `@JomParttimeBot` & `/bot` (`feat/p1-employer-telegram-bot` → `main`)  
+**Last updated:** 2026-12-05 MYT  
+**Current Sprint / Phase:** P2-T1 Global Layout & Landing Page (`feature/p2-layout`, awaiting merge)  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -13,7 +13,7 @@
 | P1-M3: JomParttime Bot | P1 / Antigravity | `main` (merged from `feature/p1-bot-capture`) | Merged to `main` | `capture.service.ts`, `/api/captures/*`, `/api/ai/{job-extraction,change-detection}`, `/bot` UI (EN/BM/Manglish/ZH + conflict & diff cards) |
 | P1-M4: Unified Calendar & Conflict Engine | P1 / Antigravity | `main` (merged from `feature/p1-calendar`) | Merged to `main` | `calendar-math.ts`, `calendar.service.ts`, `/api/calendar/{,check-conflict,export}`, `/calendar` UI, 6/6 unit tests |
 | P1-M5: Live Camera Attendance & Watermark | P1 / Antigravity | `main` (merged from `feature/p1-attendance`) | Completed & Merged to `main` | Compulsory `getUserMedia` camera (no gallery fallback), `sharp`+SVG watermark + SHA-256, `/api/attendance/[id]/*` (unified `[id]` slug), `/attendance*`, `/employer/jobs/[id]/attendance`, 5/5 unit tests |
-| P2-T1: Global Layout & Landing Page | P2 | `feature/p2-layout` | Pending | Ready to branch after Phase 0 merges to `main` |
+| P2-T1: Global Layout & Landing Page | P2 / Claude Code | `feature/p2-layout` | Completed (awaiting merge to `main`) | Public landing `/`, role-aware `(dashboard)` shell (top nav + mobile tab bar + user menu/sign-out), minimal `/dashboard` home |
 | P2-T2: Job Marketplace & Applicants | P2 | `feature/p2-marketplace` | Pending | Depends on Phase 0 + P1 calendar conflict check |
 | P2-T3: Bidirectional Reviews | P2 | `feature/p2-reviews` | Pending | Depends on Phase 0 + Attendance |
 | P2-T4: Public Work Passport & Dashboards | P2 | `feature/p2-passport` | Pending | Depends on Phase 0 + Reviews |
@@ -34,7 +34,7 @@
 - **P1-M5 Compulsory Live Camera Attendance & Watermarking:** Implemented `shared/lib/attendance-math.ts` (`calculateVerifiedHours`, `canTransitionAttendance`), `shared/validations/attendance.ts`, `backend/services/watermark.service.ts` (`sharp` + inline SVG overlay + SHA-256), `backend/services/attendance.service.ts`, `/api/attendance/*` (`runtime = "nodejs"` on check-in/out, verify, flag), `useCamera` / `useGeolocation` hooks (no gallery fallback), `/attendance`, `/attendance/[applicationId]`, `/employer/jobs/[id]/attendance` UI, and `tests/attendance.test.ts` (5/5 passing).
 
 ## 3. In Progress
-- None (Phase 0 merged to `main`; P1 and P2 can now branch off `main` cleanly).
+- P2-T1 on `feature/p2-layout` (complete, awaiting merge). Next: P2-T2 Marketplace on `feature/p2-marketplace`.
 
 ## 4. Next / Pending Dependencies
 - **Live Environment:** `.env` / `.env.local` configured for Supabase PostgreSQL; initial migration `20261204095900_init`, `prisma/sql/check_constraints.sql`, and `prisma/seed.ts` applied. Ensure `ILMU_API_BASE_URL` and `ILMU_API_KEY` are set before P1-M2/M3.
@@ -81,6 +81,18 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 MYT — P2 / Claude Code — P2-T1: Global Layout & Landing Page
+- **Branch:** `feature/p2-layout`
+- **Implemented:** Replaced the temporary `/` redirect with a public, mobile-first Landing Page (obsidian hero with tagline, ILMU AI extraction example, 4-step value loop Discover → Capture with ILMU AI → Verify → Work Passport, worker/employer sections, no-FFK trust section; CTAs switch to "Go to Dashboard" when signed in). Added the role-aware `(dashboard)` shell: sticky 64px `TopNav` (icon-only at `md`, labels at `lg`), fixed 64px `MobileTabBar` below `md` (5 tabs per role), and `UserMenu` (Dashboard, Profile/Company Profile, My Applications, Sign out via `POST /api/auth/logout`). `app/(dashboard)/layout.tsx` redirects unauthenticated users to `/login`. Added a minimal `/dashboard` welcome page with shortcut cards so the Home/Dashboard nav target resolves (to be replaced by P2-T4 KPI dashboards).
+- **Files Created:** `app/(dashboard)/layout.tsx`, `app/(dashboard)/dashboard/page.tsx`, `frontend/components/layout/{nav-config.ts,BrandMark.tsx,AppShell.tsx,TopNav.tsx,MobileTabBar.tsx,UserMenu.tsx,DashboardWelcome.tsx,LandingPage.tsx}`.
+- **Files Modified:** `app/page.tsx`, `team_log.md`.
+- **API / Schema / Env Changes:** `None`.
+- **Validation:** `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm test` (33/33 passed), `npm run build` (exit 0). Landing page checked in browser at desktop and 375px (no horizontal overflow). The signed-in shell was **not** visually checked: no Supabase `.env` on this machine, so `(dashboard)` routes return 500 locally (same as existing P1 pages).
+- **Known Issues / Next Dependency:**
+  - **Nav decision:** Employer nav = Dashboard, My Jobs, Bot, Reviews, Company Profile. Applicants and attendance are reached per job under My Jobs (`/employer/jobs/[id]`, `/employer/jobs/[id]/attendance`) because AGENTS.md §5.3 has no standalone employer Applications/Attendance routes.
+  - Nav links to P2 pages not built yet (`/marketplace`, `/applications`, `/passport`, `/reviews`, `/employer/jobs`, `/employer/profile`) will 404 until P2-T2..T4 merge.
+  - **For P1:** `/bot` is outside `(dashboard)` so it renders without the shell. To add it, create `app/bot/layout.tsx` wrapping children in `AppShell` from `@/frontend/components/layout/AppShell` (P1-owned path). Existing P1 pages keep their own `<main className="min-h-screen">`, which now sits inside the shell.
 
 ### 2026-12-04 22:51 MYT — P1 / Antigravity — Employer / PIC Mode for `@JomParttimeBot` & `/bot`
 - **Branch:** `feat/p1-employer-telegram-bot` → `main`
