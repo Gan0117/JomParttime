@@ -1,4 +1,5 @@
 import "server-only";
+import crypto from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { AuthError } from "@/backend/auth/session";
 import { prisma } from "@/backend/db/prisma";
@@ -268,6 +269,10 @@ export async function createCapturesBatch(
   });
 
   const targetDates = dates.length > 0 ? dates : [null];
+  const batchId = targetDates.length > 1 ? crypto.randomUUID() : undefined;
+  const extractedDataJson = (
+    batchId ? { batchId } : {}
+  ) as unknown as Prisma.InputJsonValue;
   const createdList: JobCaptureDto[] = [];
 
   for (const dateStr of targetDates) {
@@ -283,7 +288,7 @@ export async function createCapturesBatch(
         workerId,
         source: input.source,
         originalText: input.originalText ?? null,
-        extractedData: {},
+        extractedData: extractedDataJson,
         commitmentStatus: "PENDING_CONFIRMATION",
         jobTitle: input.jobTitle ?? null,
         companyName: input.companyName ?? null,
@@ -660,6 +665,183 @@ export async function applyScheduleChange(
   }
 
   return confirmCapture(userId, targetCaptureId, updates);
+}
+
+function formatDateInMyt(date: Date): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: MALAYSIA_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+async function getOwnedBatchCaptures(workerId: string, ids: string[]) {
+  const uniqueIds = Array.from(new Set(ids));
+  const found = await prisma.jobCapture.findMany({
+    where: { id: { in: uniqueIds } },
+    orderBy: { startAt: "asc" },
+  });
+
+  if (found.length !== uniqueIds.length) {
+    throw new AuthError(
+      "NOT_FOUND",
+      "One or more job captures were not found.",
+      404
+    );
+  }
+
+  for (const item of found) {
+    if (item.workerId !== workerId) {
+      throw new AuthError(
+        "FORBIDDEN",
+        "You do not own one or more selected captures.",
+        403
+      );
+    }
+  }
+
+  return found;
+}
+
+export async function batchConfirmCaptures(
+  userId: string,
+  ids: string[]
+): Promise<{
+  captures: JobCaptureDto[];
+  conflicts: ScheduleConflictItem[];
+}> {
+  const workerId = await getWorkerProfileIdOrThrow(userId);
+  const owned = await getOwnedBatchCaptures(workerId, ids);
+
+  const updatedList: JobCaptureDto[] = [];
+  const allConflicts: ScheduleConflictItem[] = [];
+
+  for (const item of owned) {
+    const res = await confirmCapture(userId, item.id);
+    updatedList.push(res.capture);
+    allConflicts.push(...res.conflicts);
+  }
+
+  return { captures: updatedList, conflicts: allConflicts };
+}
+
+export async function batchCancelCaptures(
+  userId: string,
+  ids: string[]
+): Promise<{ captures: JobCaptureDto[] }> {
+  const workerId = await getWorkerProfileIdOrThrow(userId);
+  const owned = await getOwnedBatchCaptures(workerId, ids);
+
+  await prisma.jobCapture.updateMany({
+    where: {
+      id: { in: owned.map((c) => c.id) },
+      workerId,
+    },
+    data: { commitmentStatus: "CANCELLED" },
+  });
+
+  const refreshed = await prisma.jobCapture.findMany({
+    where: { id: { in: owned.map((c) => c.id) } },
+    orderBy: { startAt: "asc" },
+  });
+
+  return { captures: refreshed.map(toJobCaptureDto) };
+}
+
+export async function batchUpdateCaptures(
+  userId: string,
+  ids: string[],
+  fields: EditableCaptureFields,
+  confirmAfter = false
+): Promise<{
+  captures: JobCaptureDto[];
+  conflicts: ScheduleConflictItem[];
+}> {
+  const workerId = await getWorkerProfileIdOrThrow(userId);
+  const owned = await getOwnedBatchCaptures(workerId, ids);
+
+  const updatedList: JobCaptureDto[] = [];
+  const allConflicts: ScheduleConflictItem[] = [];
+
+  for (const item of owned) {
+    const targetDateStr =
+      owned.length === 1 && fields.jobDate
+        ? fields.jobDate
+        : item.startAt
+          ? formatDateInMyt(item.startAt)
+          : fields.jobDate ?? null;
+
+    let nextStartAt = item.startAt;
+    let nextEndAt = item.endAt;
+
+    if (targetDateStr && fields.startTime && fields.endTime) {
+      const resolved = resolveStartEndFromFields({
+        jobDate: targetDateStr,
+        startTime: fields.startTime,
+        endTime: fields.endTime,
+      });
+      nextStartAt = resolved.startAt;
+      nextEndAt = resolved.endAt;
+    } else if (owned.length === 1 && fields.jobDate && item.startAt && item.endAt) {
+      const startTimeStr = new Intl.DateTimeFormat("sv-SE", {
+        timeZone: MALAYSIA_TIMEZONE,
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(item.startAt);
+      const endTimeStr = new Intl.DateTimeFormat("sv-SE", {
+        timeZone: MALAYSIA_TIMEZONE,
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(item.endAt);
+      const resolved = resolveStartEndFromFields({
+        jobDate: fields.jobDate,
+        startTime: startTimeStr,
+        endTime: endTimeStr,
+      });
+      nextStartAt = resolved.startAt;
+      nextEndAt = resolved.endAt;
+    }
+
+    const updated = await prisma.jobCapture.update({
+      where: { id: item.id },
+      data: {
+        ...(fields.jobTitle !== undefined ? { jobTitle: fields.jobTitle } : {}),
+        ...(fields.companyName !== undefined
+          ? { companyName: fields.companyName }
+          : {}),
+        ...(fields.venue !== undefined ? { venue: fields.venue } : {}),
+        startAt: nextStartAt,
+        endAt: nextEndAt,
+        ...(fields.hourlyRate !== undefined
+          ? {
+              hourlyRate:
+                fields.hourlyRate !== null
+                  ? new Prisma.Decimal(fields.hourlyRate)
+                  : null,
+            }
+          : {}),
+        ...(fields.dressCode !== undefined
+          ? { dressCode: fields.dressCode }
+          : {}),
+        ...(fields.reportingInstructions !== undefined
+          ? { reportingInstructions: fields.reportingInstructions }
+          : {}),
+      },
+    });
+
+    if (confirmAfter) {
+      const confirmed = await confirmCapture(userId, updated.id);
+      updatedList.push(confirmed.capture);
+      allConflicts.push(...confirmed.conflicts);
+    } else {
+      updatedList.push(toJobCaptureDto(updated));
+    }
+  }
+
+  return { captures: updatedList, conflicts: allConflicts };
 }
 
 export { IlmuServiceError };

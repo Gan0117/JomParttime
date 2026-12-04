@@ -1,19 +1,24 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Loader2,
   MessageSquare,
+  Pencil,
   Sparkles,
   Upload,
   XCircle,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/frontend/components/ui/button";
 import { Textarea } from "@/frontend/components/ui/textarea";
+import { CaptureEditDialog } from "@/frontend/components/bot/CaptureEditDialog";
 import { ExtractionPreviewCard } from "@/frontend/components/bot/ExtractionPreviewCard";
 import { ScheduleDiffCard } from "@/frontend/components/bot/ScheduleDiffCard";
 import {
@@ -22,11 +27,17 @@ import {
 } from "@/frontend/components/bot/TelegramConnectCard";
 import { ApiClientError, apiClient } from "@/frontend/lib/api-client";
 import { cn } from "@/frontend/lib/utils";
+import {
+  groupCapturesForDisplay,
+  type CaptureGroupDto,
+} from "@/shared/lib/capture-grouping";
+import { resolvePayDisplay } from "@/shared/lib/pay-utils";
 import type {
   CommitmentStatusValue,
   ExternalJobExtractionResult,
   JobCaptureDto,
   JobCaptureSourceValue,
+  PayUnitValue,
   ScheduleChangeDetectionResult,
   ScheduleConflictItem,
 } from "@/shared/validations/capture";
@@ -96,6 +107,15 @@ export function ChatCaptureInput({
   >([]);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [editingGroup, setEditingGroup] = useState<CaptureGroupDto | null>(null);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(
+    {}
+  );
+
+  const groupedCaptures = useMemo(
+    () => groupCapturesForDisplay(captures),
+    [captures]
+  );
 
   async function handleExtract() {
     setErrorMessage(null);
@@ -154,28 +174,36 @@ export function ChatCaptureInput({
     }
   }
 
-  async function handleQuickConfirm(captureId: string) {
-    setActionCaptureId(captureId);
+  function mergeUpdatedCaptures(updatedList: JobCaptureDto[]) {
+    const byId = new Map(updatedList.map((c) => [c.id, c]));
+    setCaptures((prev) => prev.map((c) => byId.get(c.id) ?? c));
+  }
+
+  async function handleBatchConfirm(group: CaptureGroupDto) {
+    setActionCaptureId(group.groupKey);
     setErrorMessage(null);
     try {
       const result = await apiClient<{
-        capture: JobCaptureDto;
+        captures: JobCaptureDto[];
         conflicts: ScheduleConflictItem[];
-      }>(`/api/captures/${captureId}/confirm`, {
+      }>("/api/captures/batch", {
         method: "PATCH",
-        body: JSON.stringify({}),
+        body: JSON.stringify({
+          ids: group.ids,
+          action: "confirm",
+        }),
       });
 
-      setCaptures((prev) =>
-        prev.map((c) => (c.id === captureId ? result.capture : c))
-      );
+      mergeUpdatedCaptures(result.captures);
 
       if (result.conflicts.length > 0) {
-        setBannerMessage(
-          `Confirmed with conflict warning: overlaps with ${result.conflicts[0].title}.`
-        );
+        const msg = `Confirmed ${result.captures.length} shift(s) with overlap warning (${result.conflicts[0].title}).`;
+        setBannerMessage(msg);
+        toast.warning(msg);
       } else {
-        setBannerMessage("Shift confirmed on your unified calendar.");
+        const msg = `Confirmed ${result.captures.length} shift(s) on your calendar.`;
+        setBannerMessage(msg);
+        toast.success(msg);
       }
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -186,7 +214,32 @@ export function ChatCaptureInput({
     }
   }
 
-  async function handleQuickCancel(captureId: string) {
+  async function handleBatchCancel(group: CaptureGroupDto) {
+    setActionCaptureId(group.groupKey);
+    setErrorMessage(null);
+    try {
+      const result = await apiClient<{ captures: JobCaptureDto[] }>(
+        "/api/captures/batch",
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            ids: group.ids,
+            action: "cancel",
+          }),
+        }
+      );
+      mergeUpdatedCaptures(result.captures);
+      toast.success("Shift capture cancelled.");
+    } catch (error) {
+      if (error instanceof ApiClientError) {
+        setErrorMessage(error.message);
+      }
+    } finally {
+      setActionCaptureId(null);
+    }
+  }
+
+  async function handleSingleCancel(captureId: string) {
     setActionCaptureId(captureId);
     setErrorMessage(null);
     try {
@@ -194,9 +247,8 @@ export function ChatCaptureInput({
         `/api/captures/${captureId}/cancel`,
         { method: "PATCH" }
       );
-      setCaptures((prev) =>
-        prev.map((c) => (c.id === captureId ? capture : c))
-      );
+      mergeUpdatedCaptures([capture]);
+      toast.success("Day shift cancelled.");
     } catch (error) {
       if (error instanceof ApiClientError) {
         setErrorMessage(error.message);
@@ -409,12 +461,12 @@ export function ChatCaptureInput({
                 CAPTURED SHIFTS
               </p>
               <h2 className="mt-1 font-heading text-lg font-semibold text-[#09090b]">
-                Recent External Captures ({captures.length})
+                Recent External Captures ({groupedCaptures.length})
               </h2>
             </div>
           </div>
 
-          {captures.length === 0 ? (
+          {groupedCaptures.length === 0 ? (
             <div className="rounded-xl border border-[#f0f1f4] bg-[#fafafa] p-6 text-center text-sm text-[#6b7280]">
               <MessageSquare className="mx-auto h-6 w-6 text-[#9ca3af]" />
               <p className="mt-2">
@@ -424,83 +476,195 @@ export function ChatCaptureInput({
             </div>
           ) : (
             <div className="space-y-3">
-              {captures.map((cap) => (
-                <div
-                  key={cap.id}
-                  className="flex flex-col justify-between gap-3 rounded-2xl border border-[#e5e7eb] p-4 sm:flex-row sm:items-center"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-heading text-base font-semibold text-[#09090b]">
-                        {cap.jobTitle ?? "Untitled External Shift"}
-                      </span>
-                      <StatusBadge status={cap.commitmentStatus} />
-                      <span className="rounded-md bg-[#f3f4f6] px-2 py-0.5 font-mono text-[11px] text-[#374151]">
-                        {cap.source}
-                      </span>
-                    </div>
+              {groupedCaptures.map((group) => {
+                const cap = group.primary;
+                const extracted = cap.extractedData as {
+                  totalPayment?: number | null;
+                  payUnit?: PayUnitValue | null;
+                };
+                const payDisplay = resolvePayDisplay({
+                  hourlyRate: cap.hourlyRate,
+                  totalPayment: extracted?.totalPayment ?? null,
+                  payUnit: extracted?.payUnit ?? null,
+                  originalText: cap.originalText,
+                  shiftDays: group.dayCount,
+                });
+                const canConfirmGroup =
+                  cap.commitmentStatus === "PENDING_CONFIRMATION" &&
+                  group.items.every((item) => Boolean(item.startAt && item.endAt));
+                const isExpanded = Boolean(expandedGroups[group.groupKey]);
 
-                    <p className="text-sm text-[#374151]">
-                      {cap.venue ?? "Venue not specified"}
-                      {cap.hourlyRate !== null && (
-                        <span className="ml-2 font-mono text-xs text-[#1d4ed8] tabular-nums">
-                          RM{cap.hourlyRate}/hr
-                        </span>
-                      )}
-                    </p>
+                return (
+                  <div
+                    key={group.groupKey}
+                    className="rounded-2xl border border-[#e5e7eb] p-4"
+                  >
+                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-heading text-base font-semibold text-[#09090b]">
+                            {cap.jobTitle ?? "Untitled External Shift"}
+                          </span>
+                          <StatusBadge status={cap.commitmentStatus} />
+                          <span className="rounded-md bg-[#f3f4f6] px-2 py-0.5 font-mono text-[11px] text-[#374151]">
+                            {cap.source}
+                          </span>
+                          {group.isMultiDay && (
+                            <span className="rounded-full bg-[#eef2ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#6d6ce8]">
+                              {group.dayCount} days
+                            </span>
+                          )}
+                        </div>
 
-                    {cap.startAt && cap.endAt && (
-                      <p className="font-mono text-xs text-[#6b7280] tabular-nums">
-                        {new Date(cap.startAt).toLocaleString("en-MY", {
-                          timeZone: "Asia/Kuala_Lumpur",
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}{" "}
-                        –{" "}
-                        {new Date(cap.endAt).toLocaleTimeString("en-MY", {
-                          timeZone: "Asia/Kuala_Lumpur",
-                          timeStyle: "short",
-                        })}{" "}
-                        MYT
-                      </p>
-                    )}
-                  </div>
+                        <p className="text-sm text-[#374151]">
+                          {cap.venue ?? "Venue not specified"}
+                          {payDisplay && (
+                            <span className="ml-2 font-mono text-xs text-[#1d4ed8] tabular-nums">
+                              {payDisplay.label}
+                            </span>
+                          )}
+                        </p>
 
-                  {cap.commitmentStatus !== "CANCELLED" && (
-                    <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      {cap.commitmentStatus === "PENDING_CONFIRMATION" &&
-                        cap.startAt &&
-                        cap.endAt && (
+                        {(group.dateRangeLabel || group.timeRangeLabel) && (
+                          <p className="font-mono text-xs text-[#6b7280] tabular-nums">
+                            {[group.dateRangeLabel, group.timeRangeLabel]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        )}
+                      </div>
+
+                      {cap.commitmentStatus !== "CANCELLED" && (
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
+                          {canConfirmGroup && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={actionCaptureId === group.groupKey}
+                              onClick={() => handleBatchConfirm(group)}
+                              className="h-9 rounded-full bg-[#09090b] px-4 text-xs font-semibold text-white hover:bg-[#18181b]"
+                            >
+                              <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                              {group.isMultiDay
+                                ? `Confirm (${group.dayCount} days)`
+                                : "Confirm"}
+                            </Button>
+                          )}
+
                           <Button
                             type="button"
                             size="sm"
-                            disabled={actionCaptureId === cap.id}
-                            onClick={() => handleQuickConfirm(cap.id)}
-                            className="h-9 rounded-full bg-[#09090b] px-4 text-xs font-semibold text-white hover:bg-[#18181b]"
+                            variant="outline"
+                            disabled={actionCaptureId === group.groupKey}
+                            onClick={() => setEditingGroup(group)}
+                            className="h-9 rounded-full border-[#e5e7eb] px-3.5 text-xs font-medium text-[#111827] hover:bg-[#f3f4f6]"
                           >
-                            <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
-                            Confirm
+                            <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                            Edit
                           </Button>
-                        )}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={actionCaptureId === cap.id}
-                        onClick={() => handleQuickCancel(cap.id)}
-                        className="h-9 rounded-full border-[#e5e7eb] px-3.5 text-xs text-[#6b7280] hover:bg-[#f3f4f6]"
-                      >
-                        <XCircle className="mr-1.5 h-3.5 w-3.5" />
-                        Cancel
-                      </Button>
+
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={actionCaptureId === group.groupKey}
+                            onClick={() => handleBatchCancel(group)}
+                            className="h-9 rounded-full border-[#e5e7eb] px-3.5 text-xs text-[#6b7280] hover:bg-[#f3f4f6]"
+                          >
+                            <XCircle className="mr-1.5 h-3.5 w-3.5" />
+                            Cancel
+                          </Button>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              ))}
+
+                    {group.isMultiDay && (
+                      <div className="mt-3 border-t border-[#f0f1f4] pt-2.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedGroups((prev) => ({
+                              ...prev,
+                              [group.groupKey]: !isExpanded,
+                            }))
+                          }
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#6b7280] hover:text-[#111827]"
+                        >
+                          {isExpanded ? (
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          )}
+                          {isExpanded
+                            ? `Hide ${group.dayCount} individual days`
+                            : `Show ${group.dayCount} individual days`}
+                        </button>
+
+                        {isExpanded && (
+                          <div className="mt-2 space-y-1.5">
+                            {group.items.map((dayItem) => (
+                              <div
+                                key={dayItem.id}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#f0f1f4] bg-[#fafafa] px-3 py-2 text-xs"
+                              >
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-mono text-[#111827] tabular-nums">
+                                    {dayItem.startAt
+                                      ? new Date(
+                                          dayItem.startAt
+                                        ).toLocaleDateString("en-MY", {
+                                          timeZone: "Asia/Kuala_Lumpur",
+                                          weekday: "short",
+                                          day: "numeric",
+                                          month: "short",
+                                        })
+                                      : "Date missing"}
+                                  </span>
+                                  <StatusBadge
+                                    status={dayItem.commitmentStatus}
+                                  />
+                                </div>
+                                {dayItem.commitmentStatus !== "CANCELLED" && (
+                                  <button
+                                    type="button"
+                                    disabled={actionCaptureId === dayItem.id}
+                                    onClick={() =>
+                                      handleSingleCancel(dayItem.id)
+                                    }
+                                    className="text-xs text-[#6b7280] hover:text-[#dc2626]"
+                                  >
+                                    Cancel day
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>
       </div>
+
+      <CaptureEditDialog
+        group={editingGroup}
+        open={Boolean(editingGroup)}
+        onOpenChange={(open) => {
+          if (!open) setEditingGroup(null);
+        }}
+        onUpdated={(updatedList, conflicts) => {
+          mergeUpdatedCaptures(updatedList);
+          if (conflicts.length > 0) {
+            setBannerMessage(
+              `Updated with schedule conflict warning (${conflicts[0].title}).`
+            );
+          }
+        }}
+      />
     </div>
   );
 }
