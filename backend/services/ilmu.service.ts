@@ -1,6 +1,13 @@
 import "server-only";
 import type { z } from "zod";
 import {
+  externalJobExtractionSchema,
+  scheduleChangeDetectionSchema,
+  type ExistingCommitmentSummary,
+  type ExternalJobExtractionResult,
+  type ScheduleChangeDetectionResult,
+} from "@/shared/validations/capture";
+import {
   comCardExtractionSchema,
   type ComCardExtractionResult,
 } from "@/shared/validations/profile";
@@ -228,6 +235,152 @@ export async function extractComCardWithIlmu(input: {
     systemPrompt: COMCARD_SYSTEM_PROMPT,
     userContent,
     schema: comCardExtractionSchema,
+    timeoutMs: 15000,
+  });
+}
+
+const EXTERNAL_JOB_SYSTEM_PROMPT = `You are the JomParttime Job Extraction Assistant.
+
+Your task is to convert informal Malaysian part-time work conversations (WhatsApp, Telegram, DM) into structured work commitment previews.
+
+IMPORTANT:
+- Understand English, Bahasa Melayu, Manglish, Chinese, and mixed code-switching (e.g. "esok 10am-6pm Mid Valley confirm ah, RM13/hr, black tee").
+- Resolve relative dates ("esok", "tmr", "today", "this Sat", "星期六") strictly using the provided reference timestamp in Asia/Kuala_Lumpur (UTC+8).
+- Distinguish job invitations/offers from confirmed shifts; always output commitmentStatus as "PENDING_CONFIRMATION" because the worker must confirm.
+- NEVER invent missing pay, dates, times, or venues — preserve missing or unclear fields as null (and list them in missingFields or ambiguities).
+- Preserve Malaysian Ringgit as "MYR" and distinguish hourlyRate from totalPayment.
+- Return ONLY valid JSON matching the exact schema:
+{
+  "documentType": "EXTERNAL_JOB_COMMITMENT",
+  "jobTitle": string | null,
+  "companyName": string | null,
+  "jobDate": "YYYY-MM-DD" | null,
+  "startTime": "HH:mm" | null,
+  "endTime": "HH:mm" | null,
+  "venue": string | null,
+  "address": string | null,
+  "hourlyRate": number | null,
+  "totalPayment": number | null,
+  "currency": "MYR",
+  "dressCode": string | null,
+  "reportingInstructions": string | null,
+  "requiredSkills": string[],
+  "contactPerson": string | null,
+  "contactInformation": string | null,
+  "sourceLanguage": string[],
+  "commitmentStatus": "PENDING_CONFIRMATION",
+  "missingFields": string[],
+  "ambiguities": string[],
+  "confidence": number,
+  "requiresUserConfirmation": true
+}`;
+
+export async function extractExternalJobWithIlmu(input: {
+  originalText?: string;
+  imageBase64?: string;
+  mimeType?: string;
+  referenceNowMyt: string;
+}): Promise<ExternalJobExtractionResult> {
+  const parts: IlmuContentPart[] = [];
+  const contextHeader = `Reference current time (Asia/Kuala_Lumpur, MYT): ${input.referenceNowMyt}`;
+
+  if (input.originalText?.trim()) {
+    parts.push({
+      type: "text",
+      text: `${contextHeader}\n\nExtract the part-time shift details from this message:\n\n${input.originalText.trim()}`,
+    });
+  }
+
+  if (input.imageBase64 && input.mimeType?.startsWith("image/")) {
+    if (parts.length === 0) {
+      parts.push({
+        type: "text",
+        text: `${contextHeader}\n\nExtract the part-time shift details from this chat screenshot.`,
+      });
+    }
+    parts.push({
+      type: "image_url",
+      image_url: {
+        url: `data:${input.mimeType};base64,${input.imageBase64}`,
+      },
+    });
+  }
+
+  if (parts.length === 0) {
+    throw new IlmuServiceError(
+      "VALIDATION_ERROR",
+      "Provide a chat message or screenshot to extract shift details.",
+      400
+    );
+  }
+
+  const userContent =
+    parts.length === 1 && parts[0].type === "text" ? parts[0].text : parts;
+
+  return callIlmuJson({
+    systemPrompt: EXTERNAL_JOB_SYSTEM_PROMPT,
+    userContent,
+    schema: externalJobExtractionSchema,
+    timeoutMs: 15000,
+  });
+}
+
+const SCHEDULE_CHANGE_SYSTEM_PROMPT = `You are the JomParttime Schedule Change Detection Assistant.
+
+Compare a new incoming Malaysian chat message against the worker's existing CONFIRMED commitments.
+Determine whether the message is rescheduling, cancelling, or modifying the venue/pay/instructions of one of the existing commitments.
+
+Rules:
+- Resolve relative dates using the provided Asia/Kuala_Lumpur (MYT) reference timestamp.
+- Only set changeDetected: true if the message clearly refers to one of the existing commitments and changes at least one detail (or cancels it).
+- Provide exact Old vs. New values and short quote evidence from the message.
+- Never fabricate changes. If it is a brand new shift or unrelated, return changeDetected: false and changeType: "NO_CHANGE".
+- Return ONLY valid JSON matching:
+{
+  "changeDetected": boolean,
+  "matchedCommitmentId": string | null,
+  "changedFields": [
+    {
+      "field": string,
+      "oldValue": string | null,
+      "newValue": string | null,
+      "evidence": string | null
+    }
+  ],
+  "changeType": "RESCHEDULE" | "CANCELLATION" | "VENUE_CHANGE" | "PAY_CHANGE" | "INSTRUCTION_CHANGE" | "NO_CHANGE" | "UNKNOWN",
+  "confidence": number,
+  "requiresConfirmation": true
+}`;
+
+export async function detectScheduleChangeWithIlmu(input: {
+  newMessage: string;
+  existingCommitments: ExistingCommitmentSummary[];
+  referenceNowMyt: string;
+}): Promise<ScheduleChangeDetectionResult> {
+  if (!input.newMessage.trim() || input.existingCommitments.length === 0) {
+    return {
+      changeDetected: false,
+      matchedCommitmentId: null,
+      changedFields: [],
+      changeType: "NO_CHANGE",
+      confidence: 1,
+      requiresConfirmation: true,
+    };
+  }
+
+  const userPrompt = [
+    `Reference current time (Asia/Kuala_Lumpur, MYT): ${input.referenceNowMyt}`,
+    `Existing CONFIRMED commitments (JSON):`,
+    JSON.stringify(input.existingCommitments),
+    ``,
+    `New incoming message:`,
+    input.newMessage.trim(),
+  ].join("\n");
+
+  return callIlmuJson({
+    systemPrompt: SCHEDULE_CHANGE_SYSTEM_PROMPT,
+    userContent: userPrompt,
+    schema: scheduleChangeDetectionSchema,
     timeoutMs: 15000,
   });
 }
