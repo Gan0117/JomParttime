@@ -1,14 +1,14 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-04 17:09 MYT  
-**Current Sprint / Phase:** Phase 0 (Foundation & Environment Setup — Merged to `main`)  
+**Last updated:** 2026-12-04 17:59 MYT  
+**Current Sprint / Phase:** P1-M1 (Authentication & Role-Based Onboarding — Merged to `main`)  
 **Build Status:** Passing (`npx tsc --noEmit`, `npm run lint`, `npm run build` all exited 0)
 
 ## 1. Module Status Overview
 | Module | Owner | Branch | Status | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | Phase 0: Foundation & Environment Setup | P1 / Antigravity | `main` (merged from `feature/p0-foundation`) | Merged to `main` | Next.js 16.5.0, Prisma 6.19.3, shadcn/ui, DESIGN.md tokens, core backend/frontend/shared utilities; ready for P1/P2 branching |
-| P1-M1: Auth & Onboarding | P1 | `feature/p1-auth-profile` | Pending | Ready to branch once `feature/p0-foundation` merges to `main` |
+| P1-M1: Auth & Onboarding | P1 / Antigravity | `main` (merged from `feature/p1-auth-profile`) | Merged to `main` | Zod schemas, `auth.service.ts`, `/api/auth/{register,login,logout,session}`, `/login` & `/register` UI + initial Supabase Prisma migration & seed |
 | P1-M2: ILMU AI & ComCard | P1 | `feature/p1-comcard` | Pending | Depends on Phase 0 + live `ILMU_API_KEY` |
 | P1-M3: JomParttime Bot | P1 | `feature/p1-bot-capture` | Pending | Depends on `ilmu.service.ts` |
 | P1-M4: Unified Calendar & Conflict Engine | P1 | `feature/p1-calendar` | Pending | Depends on Phase 0 |
@@ -27,16 +27,21 @@
 - Prepared PostgreSQL `CHECK` constraints (`review_rating_range`, `job_valid_time_range`, `capture_valid_time_range`) in `prisma/sql/check_constraints.sql` (no live DB configured yet).
 - Created `prisma/seed.ts` with 1 demo Employer (`employer@jomparttime.my`), 1 demo Worker (`worker@jomparttime.my`), and 3 Malaysian part-time shifts (Mid Valley Event Crew, KLCC Brand Promoter, Sunway Expo Usher) in `Asia/Kuala_Lumpur`.
 - Implemented core shared infrastructure respecting strict import boundaries: `.env.example`, `backend/db/prisma.ts`, `backend/supabase/server.ts`, `backend/supabase/admin.ts`, `backend/auth/session.ts`, `backend/auth/permissions.ts`, `backend/http/api-response.ts`, `shared/constants/index.ts`, `shared/types/api.ts`, `frontend/lib/utils.ts`, and `frontend/lib/api-client.ts`.
+- **P1-M1 Auth & Role Onboarding:** Implemented `shared/validations/auth.ts` (`registerSchema`, `loginSchema`), `backend/services/auth.service.ts` (atomic Supabase Auth + Prisma `User` + `WorkerProfile`/`EmployerProfile` creation with orphan rollback on failure & `409 CONFLICT` duplicate handling), `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/session`, and `DESIGN.md`-compliant `/login` and `/register` pages with Worker/Employer role selector.
 
 ## 3. In Progress
 - None (Phase 0 merged to `main`; P1 and P2 can now branch off `main` cleanly).
 
 ## 4. Next / Pending Dependencies
-- **Live Environment:** Copy `.env.example` to `.env.local` with real Supabase (`DATABASE_URL`, `DIRECT_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`) and ILMU AI (`ILMU_API_BASE_URL`, `ILMU_API_KEY`) credentials.
-- **Database Migration:** Once live `DATABASE_URL` / `DIRECT_URL` are set, run `npx prisma migrate dev --name init`, apply `prisma/sql/check_constraints.sql`, and run `npx prisma db seed`.
-- **Supabase Dashboard:** Disable email confirmation for MVP and create private Storage buckets `comcards` and `attendance`.
+- **Live Environment:** `.env` / `.env.local` configured for Supabase PostgreSQL; initial migration `20261204095900_init`, `prisma/sql/check_constraints.sql`, and `prisma/seed.ts` applied. Ensure `ILMU_API_BASE_URL` and `ILMU_API_KEY` are set before P1-M2/M3.
+- **Supabase Dashboard:** Ensure email confirmation is disabled for MVP and private Storage buckets `comcards` and `attendance` are created.
 
 ## 5. API, Schema & Environment Changes
+- **Auth APIs (P1-M1):**
+  - `POST /api/auth/register`: Validates `fullName`, `email`, `password`, `role` (`WORKER | EMPLOYER`), `companyName` (required for `EMPLOYER`); creates Supabase Auth user + Prisma `User` + role profile; returns `201 { success: true, data: { user } }` or `409 CONFLICT`.
+  - `POST /api/auth/login`: Authenticates via Supabase SSR client, resolves Prisma `User` + profiles; returns `200 { success: true, data: { user } }` or `401 UNAUTHORIZED`.
+  - `POST /api/auth/logout`: Signs out Supabase session cookie; returns `200 { success: true, data: { loggedOut: true } }`.
+  - `GET /api/auth/session`: Returns `200 { success: true, data: { user } }` via `getCurrentUser()` or `401 UNAUTHORIZED`.
 - **Schema:** Added `prisma/schema.prisma` (8 models, 9 enums) and `prisma/sql/check_constraints.sql` (3 PostgreSQL CHECK constraints).
 - **Env Vars (`.env.example`):** Documented `NEXT_PUBLIC_APP_URL`, `DATABASE_URL`, `DIRECT_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ILMU_API_BASE_URL`, `ILMU_API_KEY`, `ILMU_MODEL`.
 - **API:** None (only `backend/http/api-response.ts` envelope helpers created).
@@ -47,6 +52,24 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-04 17:59 MYT — P1 / Antigravity — Live Supabase Migration, Seed & P1-M1 Merge to `main`
+- **Branch:** `feature/p1-auth-profile` → `main`
+- **Implemented:** Applied initial Prisma migration (`20261204095900_init`) to live Supabase PostgreSQL, executed `prisma/sql/check_constraints.sql` (`review_rating_range`, `job_valid_time_range`, `capture_valid_time_range`), ran `npx prisma db seed` (demo Employer, demo Worker, 3 Malaysian shifts), and merged P1-M1 into `main`.
+- **Files Created:** `prisma/migrations/20261204095900_init/migration.sql`, `prisma/migrations/migration_lock.toml`.
+- **Files Modified:** `team_log.md`.
+- **API / Schema / Env Changes:** Initialized live Supabase PostgreSQL schema with 8 models, 9 enums, and 3 CHECK constraints.
+- **Validation:** `npx prisma migrate dev --name init` (exit 0), `npx prisma db execute --file prisma/sql/check_constraints.sql` (exit 0), `npx prisma db seed` (exit 0), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
+- **Known Issues / Next Dependency:** Ready for P1-M2 (ComCard AI) and P2-T1 (Global Layout & Landing Page).
+
+### 2026-12-04 17:15 MYT — P1 / Antigravity — P1-M1: Authentication & Role-Based Onboarding
+- **Branch:** `feature/p1-auth-profile`
+- **Implemented:** Zod auth schemas (`registerSchema`, `loginSchema`), `auth.service.ts` (Supabase Auth + atomic Prisma `User` + `WorkerProfile`/`EmployerProfile` with rollback on DB failure and `409` duplicate email handling), `/api/auth/{register,login,logout,session}` route handlers, and mobile-first `/login` + `/register` pages following `DESIGN.md`.
+- **Files Created:** `shared/validations/auth.ts`, `backend/services/auth.service.ts`, `app/api/auth/register/route.ts`, `app/api/auth/login/route.ts`, `app/api/auth/logout/route.ts`, `app/api/auth/session/route.ts`, `frontend/components/profile/LoginForm.tsx`, `frontend/components/profile/RegisterForm.tsx`, `app/(auth)/login/page.tsx`, `app/(auth)/register/page.tsx`.
+- **Files Modified:** `team_log.md`.
+- **API / Schema / Env Changes:** Added `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/session`.
+- **Validation:** `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0 — `/login` and `/register` static, `/api/auth/*` dynamic).
+- **Known Issues / Next Dependency:** Live runtime testing requires `.env.local` with Supabase credentials and email confirmation disabled in Supabase Auth. Ready for P1-M2 (`/profile` & ComCard AI).
 
 ### 2026-12-04 17:09 MYT — P1 / Antigravity — Phase 0 Cleanup & Merge to `main`
 - **Branch:** `feature/p0-foundation` → `main`
