@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-04 20:56 MYT  
-**Current Sprint / Phase:** P1 Enhancement — Automated Telegram Bot Webhook (`Completed & Merged to main`)  
+**Last updated:** 2026-12-04 21:02 MYT  
+**Current Sprint / Phase:** P1 UI Polish — Global Sonner `<Toaster />` (`Merged to main`)  
 **Build Status:** Passing (`npm test` 14/14, `npx tsc --noEmit`, `npm run lint`, `npm run build` all exited 0)
 
 ## 1. Module Status Overview
@@ -75,6 +75,15 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-04 21:02 MYT — P1 / Antigravity — Mount Global Sonner `<Toaster />` & Fix HSL Tokens
+- **Branch:** `fix/mount-toaster` → `main`
+- **Implemented:** Updated `frontend/components/ui/sonner.tsx` to default `theme="light"` (removing `next-themes` `"system"` mismatch) and wrap `--normal-bg`, `--normal-text`, `--normal-border` in `hsl(...)`; mounted `<Toaster position="top-center" richColors closeButton />` in `app/layout.tsx`.
+- **Files Created:** `None`
+- **Files Modified:** `frontend/components/ui/sonner.tsx`, `app/layout.tsx`, `team_log.md`.
+- **API / Schema / Env Changes:** `None`
+- **Validation:** `npm test` (14/14 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
+- **Known Issues / Next Dependency:** `None`
 
 ### 2026-12-04 20:35 MYT — P1 / Antigravity — Automated Telegram Bot Webhook (`@JomParttimeBot`)
 - **Branch:** `feature/p1-telegram-bot` → `main` (`Completed & Merged to main`)
