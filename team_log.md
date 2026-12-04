@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-04 17:59 MYT  
-**Current Sprint / Phase:** P1-M1 (Authentication & Role-Based Onboarding — Merged to `main`)  
+**Last updated:** 2026-12-04 18:04 MYT  
+**Current Sprint / Phase:** P1-M2 (ILMU AI Gateway & ComCard Profile Parsing)  
 **Build Status:** Passing (`npx tsc --noEmit`, `npm run lint`, `npm run build` all exited 0)
 
 ## 1. Module Status Overview
@@ -9,7 +9,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | Phase 0: Foundation & Environment Setup | P1 / Antigravity | `main` (merged from `feature/p0-foundation`) | Merged to `main` | Next.js 16.5.0, Prisma 6.19.3, shadcn/ui, DESIGN.md tokens, core backend/frontend/shared utilities; ready for P1/P2 branching |
 | P1-M1: Auth & Onboarding | P1 / Antigravity | `main` (merged from `feature/p1-auth-profile`) | Merged to `main` | Zod schemas, `auth.service.ts`, `/api/auth/{register,login,logout,session}`, `/login` & `/register` UI + initial Supabase Prisma migration & seed |
-| P1-M2: ILMU AI & ComCard | P1 | `feature/p1-comcard` | Pending | Depends on Phase 0 + live `ILMU_API_KEY` |
+| P1-M2: ILMU AI & ComCard | P1 / Antigravity | `feature/p1-comcard` | Completed | `ilmu.service.ts` (15s timeout + Zod), `comcard.service.ts`, `storage.ts`, `/api/profile/worker*`, `/api/ai/comcard`, `/profile` UI |
 | P1-M3: JomParttime Bot | P1 | `feature/p1-bot-capture` | Pending | Depends on `ilmu.service.ts` |
 | P1-M4: Unified Calendar & Conflict Engine | P1 | `feature/p1-calendar` | Pending | Depends on Phase 0 |
 | P1-M5: Live Camera Attendance & Watermark | P1 | `feature/p1-attendance` | Pending | Depends on Phase 0 + Supabase `attendance` bucket |
@@ -28,6 +28,7 @@
 - Created `prisma/seed.ts` with 1 demo Employer (`employer@jomparttime.my`), 1 demo Worker (`worker@jomparttime.my`), and 3 Malaysian part-time shifts (Mid Valley Event Crew, KLCC Brand Promoter, Sunway Expo Usher) in `Asia/Kuala_Lumpur`.
 - Implemented core shared infrastructure respecting strict import boundaries: `.env.example`, `backend/db/prisma.ts`, `backend/supabase/server.ts`, `backend/supabase/admin.ts`, `backend/auth/session.ts`, `backend/auth/permissions.ts`, `backend/http/api-response.ts`, `shared/constants/index.ts`, `shared/types/api.ts`, `frontend/lib/utils.ts`, and `frontend/lib/api-client.ts`.
 - **P1-M1 Auth & Role Onboarding:** Implemented `shared/validations/auth.ts` (`registerSchema`, `loginSchema`), `backend/services/auth.service.ts` (atomic Supabase Auth + Prisma `User` + `WorkerProfile`/`EmployerProfile` creation with orphan rollback on failure & `409 CONFLICT` duplicate handling), `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/session`, and `DESIGN.md`-compliant `/login` and `/register` pages with Worker/Employer role selector.
+- **P1-M2 ILMU AI & ComCard:** Implemented `shared/validations/profile.ts` (`comCardExtractionSchema`, `updateWorkerProfileSchema`), `backend/supabase/storage.ts` (private `comcards` bucket validation + signed URLs), `backend/services/ilmu.service.ts` (`callIlmuJson` 15s timeout + Zod + `extractComCardWithIlmu`), `backend/services/comcard.service.ts`, `GET/PUT /api/profile/worker`, `POST /api/profile/worker/comcard`, `POST /api/ai/comcard`, and Human-in-the-Loop `/profile` UI (`ComCardUpload`, `ComCardReviewForm`, `WorkerProfileForm`).
 
 ## 3. In Progress
 - None (Phase 0 merged to `main`; P1 and P2 can now branch off `main` cleanly).
@@ -37,6 +38,10 @@
 - **Supabase Dashboard:** Ensure email confirmation is disabled for MVP and private Storage buckets `comcards` and `attendance` are created.
 
 ## 5. API, Schema & Environment Changes
+- **Worker Profile & ComCard AI APIs (P1-M2):**
+  - `GET /api/profile/worker` & `PUT /api/profile/worker`: Authenticated `WORKER` profile read/update (with signed `comCardSignedUrl`).
+  - `POST /api/profile/worker/comcard`: Uploads ComCard (PDF/JPEG/PNG/WebP, max 10MB) to private `comcards` bucket.
+  - `POST /api/ai/comcard`: Extracts `WORKER_COMCARD` structured preview via ILMU AI (15s timeout, Zod validated) without mutating profile; returns `AI_UNAVAILABLE` on timeout/missing key for graceful manual fallback.
 - **Auth APIs (P1-M1):**
   - `POST /api/auth/register`: Validates `fullName`, `email`, `password`, `role` (`WORKER | EMPLOYER`), `companyName` (required for `EMPLOYER`); creates Supabase Auth user + Prisma `User` + role profile; returns `201 { success: true, data: { user } }` or `409 CONFLICT`.
   - `POST /api/auth/login`: Authenticates via Supabase SSR client, resolves Prisma `User` + profiles; returns `200 { success: true, data: { user } }` or `401 UNAUTHORIZED`.
@@ -52,6 +57,15 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-04 18:04 MYT — P1 / Antigravity — P1-M2: ILMU AI Gateway & ComCard Profile Parsing
+- **Branch:** `feature/p1-comcard` (ready for Director review; not merged to `main`)
+- **Implemented:** Central ILMU AI gateway (`ilmu.service.ts`) with 15s timeout & Zod validation, private Supabase Storage helper (`storage.ts`), ComCard & Worker Profile service (`comcard.service.ts`), `/api/profile/worker`, `/api/profile/worker/comcard`, `/api/ai/comcard`, and mobile-first `/profile` workspace with Human-in-the-Loop confirmation (`ComCardUpload`, `ComCardReviewForm`, `WorkerProfileForm`).
+- **Files Created:** `shared/validations/profile.ts`, `backend/supabase/storage.ts`, `backend/services/ilmu.service.ts`, `backend/services/comcard.service.ts`, `app/api/profile/worker/route.ts`, `app/api/profile/worker/comcard/route.ts`, `app/api/ai/comcard/route.ts`, `frontend/components/profile/ComCardUpload.tsx`, `frontend/components/profile/ComCardReviewForm.tsx`, `frontend/components/profile/WorkerProfileForm.tsx`, `app/(dashboard)/profile/page.tsx`.
+- **Files Modified:** `team_log.md`.
+- **API / Schema / Env Changes:** Added `GET/PUT /api/profile/worker`, `POST /api/profile/worker/comcard`, `POST /api/ai/comcard`.
+- **Validation:** `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0 — `/profile` and `/api/*` dynamic).
+- **Known Issues / Next Dependency:** Live AI parsing requires `ILMU_API_BASE_URL` and `ILMU_API_KEY` in `.env.local` and private `comcards` bucket in Supabase Storage. `callIlmuJson` is ready for reuse in P1-M3 (JomParttime Bot).
 
 ### 2026-12-04 17:59 MYT — P1 / Antigravity — Live Supabase Migration, Seed & P1-M1 Merge to `main`
 - **Branch:** `feature/p1-auth-profile` → `main`
