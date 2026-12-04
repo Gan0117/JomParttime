@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  canUseTelegramInlineUrl,
+  formatTelegramCaptureReply,
+  parseTelegramCommand,
+} from "@/shared/lib/telegram-utils";
+
+describe("Telegram Bot Command & Reply Helpers", () => {
+  it("parses /start <token> and /link <token> commands", () => {
+    assert.deepEqual(parseTelegramCommand("/start tok_abc123"), {
+      type: "LINK",
+      token: "tok_abc123",
+    });
+    assert.deepEqual(parseTelegramCommand("/link@JomParttimeBot tok_xyz"), {
+      type: "LINK",
+      token: "tok_xyz",
+    });
+    assert.deepEqual(parseTelegramCommand("/start"), {
+      type: "START_NO_TOKEN",
+    });
+  });
+
+  it("parses /unlink and normal job messages", () => {
+    assert.deepEqual(parseTelegramCommand("/unlink"), { type: "UNLINK" });
+    assert.deepEqual(
+      parseTelegramCommand("esok 10am-6pm Mid Valley RM13/hr"),
+      {
+        type: "MESSAGE",
+        text: "esok 10am-6pm Mid Valley RM13/hr",
+      }
+    );
+  });
+
+  it("formats structured reply with conflict and schedule change notices", () => {
+    const reply = formatTelegramCaptureReply({
+      extraction: {
+        documentType: "EXTERNAL_JOB_COMMITMENT",
+        jobTitle: "Event Crew",
+        companyName: null,
+        jobDate: "2026-12-05",
+        startTime: "10:00",
+        endTime: "18:00",
+        venue: "Mid Valley Megamall",
+        address: null,
+        hourlyRate: 13,
+        totalPayment: null,
+        currency: "MYR",
+        dressCode: "Black tee",
+        reportingInstructions: null,
+        requiredSkills: [],
+        contactPerson: null,
+        contactInformation: null,
+        sourceLanguage: ["Manglish"],
+        commitmentStatus: "PENDING_CONFIRMATION",
+        missingFields: [],
+        ambiguities: [],
+        confidence: 0.94,
+        requiresUserConfirmation: true,
+      },
+      conflicts: [
+        {
+          id: "app-1",
+          source: "MARKETPLACE",
+          title: "KLCC Brand Promoter",
+          venue: "Suria KLCC",
+          startAt: "2026-12-05T10:00:00+08:00",
+          endAt: "2026-12-05T16:00:00+08:00",
+          status: "ACCEPTED",
+        },
+      ],
+      scheduleChange: {
+        changeDetected: true,
+        matchedCommitmentId: "cap-1",
+        changedFields: [],
+        changeType: "RESCHEDULE",
+        confidence: 0.9,
+        requiresConfirmation: true,
+      },
+      botPageUrl: "http://localhost:3000/bot",
+    });
+
+    assert.ok(reply.includes("Event Crew"));
+    assert.ok(reply.includes("2026-12-05"));
+    assert.ok(reply.includes("MYR 13/hr"));
+    assert.ok(reply.includes("Conflict Warning"));
+    assert.ok(reply.includes("Schedule Change (RESCHEDULE)"));
+    assert.ok(reply.includes("http://localhost:3000/bot"));
+    assert.equal(canUseTelegramInlineUrl("http://localhost:3000/bot"), false);
+    assert.equal(canUseTelegramInlineUrl("https://jomparttime.my/bot"), true);
+  });
+});

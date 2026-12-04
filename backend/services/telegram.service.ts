@@ -1,0 +1,327 @@
+import "server-only";
+import { Prisma } from "@prisma/client";
+import { AuthError } from "@/backend/auth/session";
+import { prisma } from "@/backend/db/prisma";
+import {
+  detectCaptureConflicts,
+  getMytReferenceTimestamp,
+} from "@/backend/services/capture.service";
+import {
+  detectScheduleChangeWithIlmu,
+  extractExternalJobWithIlmu,
+} from "@/backend/services/ilmu.service";
+import {
+  canUseTelegramInlineUrl,
+  formatTelegramCaptureReply,
+  parseTelegramCommand,
+} from "@/shared/lib/telegram-utils";
+import {
+  buildMytDateTime,
+  type ExternalJobExtractionResult,
+  type ScheduleChangeDetectionResult,
+  type ScheduleConflictItem,
+} from "@/shared/validations/capture";
+
+export interface TelegramUpdate {
+  update_id?: number;
+  message?: {
+    message_id?: number;
+    chat?: {
+      id: number | string;
+    };
+    text?: string;
+    caption?: string;
+  };
+}
+
+function getAppBaseUrl(): string {
+  return (
+    process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/+$/, "") ||
+    "http://localhost:3000"
+  );
+}
+
+export async function sendTelegramMessage(
+  chatId: string | number,
+  text: string,
+  inlineButton?: { text: string; url: string }
+): Promise<boolean> {
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  if (!token) {
+    return false;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const body: Record<string, unknown> = {
+      chat_id: chatId,
+      text,
+    };
+
+    if (inlineButton && canUseTelegramInlineUrl(inlineButton.url)) {
+      body.reply_markup = {
+        inline_keyboard: [[{ text: inlineButton.text, url: inlineButton.url }]],
+      };
+    }
+
+    const response = await fetch(
+      `https://api.telegram.org/bot${token}/sendMessage`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      }
+    );
+
+    return response.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function getWorkerTelegramStatus(userId: string): Promise<{
+  connected: boolean;
+  botUsername: string | null;
+  deepLink: string | null;
+  linkCommand: string;
+}> {
+  const worker = await prisma.workerProfile.findUnique({
+    where: { userId },
+    select: { passportToken: true, telegramChatId: true },
+  });
+
+  if (!worker) {
+    throw new AuthError("FORBIDDEN", "Worker profile not found.", 403);
+  }
+
+  const botUsername =
+    process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME?.trim().replace(/^@/, "") ||
+    null;
+
+  const deepLink = botUsername
+    ? `https://t.me/${botUsername}?start=${worker.passportToken}`
+    : null;
+
+  return {
+    connected: Boolean(worker.telegramChatId),
+    botUsername,
+    deepLink,
+    linkCommand: `/start ${worker.passportToken}`,
+  };
+}
+
+export async function unlinkWorkerTelegram(userId: string): Promise<{
+  connected: false;
+}> {
+  const worker = await prisma.workerProfile.findUnique({
+    where: { userId },
+    select: { id: true },
+  });
+
+  if (!worker) {
+    throw new AuthError("FORBIDDEN", "Worker profile not found.", 403);
+  }
+
+  await prisma.workerProfile.update({
+    where: { id: worker.id },
+    data: { telegramChatId: null },
+  });
+
+  return { connected: false };
+}
+
+export async function handleTelegramUpdate(
+  update: TelegramUpdate
+): Promise<{ handled: boolean; action?: string }> {
+  const message = update?.message;
+  const chatId = message?.chat?.id;
+  if (!message || chatId === undefined || chatId === null) {
+    return { handled: false };
+  }
+
+  const chatIdStr = String(chatId);
+  const messageText = (message.text ?? message.caption ?? "").trim();
+  const appUrl = getAppBaseUrl();
+  const botPageUrl = `${appUrl}/bot`;
+
+  if (!messageText) {
+    await sendTelegramMessage(
+      chatIdStr,
+      `Please forward a text job message to capture it. Manage your connection at ${botPageUrl}`
+    );
+    return { handled: true, action: "EMPTY_TEXT" };
+  }
+
+  const command = parseTelegramCommand(messageText);
+
+  if (command.type === "START_NO_TOKEN") {
+    await sendTelegramMessage(
+      chatIdStr,
+      `Welcome to JomParttime Bot! Open ${botPageUrl} and click "Connect Telegram" to link your worker account.`
+    );
+    return { handled: true, action: "START_NO_TOKEN" };
+  }
+
+  if (command.type === "LINK") {
+    const worker = await prisma.workerProfile.findUnique({
+      where: { passportToken: command.token },
+      select: { id: true },
+    });
+
+    if (!worker) {
+      await sendTelegramMessage(
+        chatIdStr,
+        `Invalid or expired link token. Please open ${botPageUrl} and click "Connect Telegram" to get your personal link.`
+      );
+      return { handled: true, action: "LINK_INVALID" };
+    }
+
+    await prisma.workerProfile.update({
+      where: { id: worker.id },
+      data: { telegramChatId: chatIdStr },
+    });
+
+    await sendTelegramMessage(
+      chatIdStr,
+      "✅ Connected to JomParttime! Forward any part-time job message here and ILMU AI will extract it for your review."
+    );
+    return { handled: true, action: "LINKED" };
+  }
+
+  if (command.type === "UNLINK") {
+    await prisma.workerProfile.updateMany({
+      where: { telegramChatId: chatIdStr },
+      data: { telegramChatId: null },
+    });
+
+    await sendTelegramMessage(
+      chatIdStr,
+      "Disconnected from JomParttime. You can reconnect anytime from your JomParttime Bot page."
+    );
+    return { handled: true, action: "UNLINKED" };
+  }
+
+  // Automated Job Message Capture
+  const worker = await prisma.workerProfile.findUnique({
+    where: { telegramChatId: chatIdStr },
+    select: { id: true },
+  });
+
+  if (!worker) {
+    await sendTelegramMessage(
+      chatIdStr,
+      `Your Telegram is not linked to JomParttime yet. Open ${botPageUrl} and click "Connect Telegram" first.`
+    );
+    return { handled: true, action: "UNLINKED_USER" };
+  }
+
+  const referenceNowMyt = getMytReferenceTimestamp();
+  let extraction: ExternalJobExtractionResult | null = null;
+  let conflicts: ScheduleConflictItem[] = [];
+  let scheduleChange: ScheduleChangeDetectionResult | null = null;
+
+  try {
+    extraction = await extractExternalJobWithIlmu({
+      originalText: command.text,
+      referenceNowMyt,
+    });
+  } catch {
+    extraction = null;
+  }
+
+  let startAt: Date | null = null;
+  let endAt: Date | null = null;
+
+  if (extraction?.jobDate && extraction.startTime && extraction.endTime) {
+    const candidateStart = buildMytDateTime(
+      extraction.jobDate,
+      extraction.startTime
+    );
+    const candidateEnd = buildMytDateTime(
+      extraction.jobDate,
+      extraction.endTime
+    );
+    if (
+      !Number.isNaN(candidateStart.getTime()) &&
+      !Number.isNaN(candidateEnd.getTime()) &&
+      candidateEnd > candidateStart
+    ) {
+      startAt = candidateStart;
+      endAt = candidateEnd;
+      try {
+        conflicts = await detectCaptureConflicts(worker.id, startAt, endAt);
+      } catch {
+        conflicts = [];
+      }
+    }
+  }
+
+  try {
+    const confirmedCaptures = await prisma.jobCapture.findMany({
+      where: { workerId: worker.id, commitmentStatus: "CONFIRMED" },
+      orderBy: { startAt: "asc" },
+      take: 25,
+    });
+
+    if (confirmedCaptures.length > 0) {
+      scheduleChange = await detectScheduleChangeWithIlmu({
+        newMessage: command.text,
+        existingCommitments: confirmedCaptures.map((cap) => ({
+          id: cap.id,
+          title: cap.jobTitle,
+          companyName: cap.companyName,
+          venue: cap.venue,
+          startAt: cap.startAt ? cap.startAt.toISOString() : null,
+          endAt: cap.endAt ? cap.endAt.toISOString() : null,
+          hourlyRate: cap.hourlyRate ? Number(cap.hourlyRate) : null,
+          dressCode: cap.dressCode,
+          reportingInstructions: cap.reportingInstructions,
+        })),
+        referenceNowMyt,
+      });
+    }
+  } catch {
+    scheduleChange = null;
+  }
+
+  await prisma.jobCapture.create({
+    data: {
+      workerId: worker.id,
+      source: "TELEGRAM",
+      originalText: command.text,
+      extractedData: (extraction ?? {}) as unknown as Prisma.InputJsonValue,
+      // Strict Human-in-the-Loop: never auto-confirm from webhook
+      commitmentStatus: "PENDING_CONFIRMATION",
+      jobTitle: extraction?.jobTitle ?? null,
+      companyName: extraction?.companyName ?? null,
+      venue: extraction?.venue ?? null,
+      startAt,
+      endAt,
+      hourlyRate:
+        extraction?.hourlyRate !== null && extraction?.hourlyRate !== undefined
+          ? new Prisma.Decimal(extraction.hourlyRate)
+          : null,
+      dressCode: extraction?.dressCode ?? null,
+      reportingInstructions: extraction?.reportingInstructions ?? null,
+    },
+  });
+
+  const replyText = formatTelegramCaptureReply({
+    extraction,
+    conflicts,
+    scheduleChange,
+    botPageUrl,
+  });
+
+  await sendTelegramMessage(chatIdStr, replyText, {
+    text: "Review & Confirm in JomParttime",
+    url: botPageUrl,
+  });
+
+  return { handled: true, action: "CAPTURED" };
+}
