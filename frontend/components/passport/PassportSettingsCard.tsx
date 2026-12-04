@@ -1,0 +1,91 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Check, Copy, ExternalLink, Eye, EyeOff, Link2 } from "lucide-react";
+import { toast } from "sonner";
+import { Switch } from "@/frontend/components/ui/switch";
+import { apiClient, ApiClientError } from "@/frontend/lib/api-client";
+
+export function PassportSettingsCard({ isPublic, publicPath }: { isPublic: boolean; publicPath: string }) {
+  const router = useRouter();
+  const [visible, setVisible] = useState(isPublic);
+  const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  async function toggle(next: boolean) {
+    setVisible(next);
+    setSaving(true);
+    try {
+      await apiClient("/api/passport/settings", {
+        method: "PATCH",
+        body: JSON.stringify({ isPassportPublic: next }),
+      });
+      toast.success(next ? "Your passport is now public." : "Your passport is now private.");
+      router.refresh();
+    } catch (error) {
+      setVisible(!next);
+      toast.error(error instanceof ApiClientError ? error.message : "Unable to update visibility.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function copy() {
+    const url = `${window.location.origin}${publicPath}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      toast.success("Passport link copied.");
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Copy failed. Select the link and copy it manually.");
+    }
+  }
+
+  return (
+    <section className="rounded-[20px] border border-[#e5e7eb] p-5">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-[#111827]">
+            {visible ? <Eye className="h-4 w-4 text-[#15803d]" /> : <EyeOff className="h-4 w-4 text-[#6b7280]" />}
+            Public visibility
+          </p>
+          <p className="mt-1 text-[13px] text-[#6b7280]">
+            {visible
+              ? "Anyone with the link can view your verified record. Contact details are never shown."
+              : "Your passport link shows \"not available\" until you turn this back on."}
+          </p>
+        </div>
+        <Switch checked={visible} onCheckedChange={toggle} disabled={saving} aria-label="Make passport public" />
+      </div>
+
+      <div className="mt-4 flex items-center gap-2 rounded-lg border border-[#e5e7eb] bg-[#f3f4f6] px-3 py-2">
+        <Link2 className="h-3.5 w-3.5 shrink-0 text-[#6b7280]" />
+        <span className="truncate font-mono text-[12px] text-[#374151]">{publicPath}</span>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={copy}
+          disabled={!visible}
+          className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#1d4ed8] px-4 text-sm font-semibold text-white disabled:bg-[#f3f4f6] disabled:text-[#9ca3af]"
+        >
+          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+          Copy Passport Link
+        </button>
+        {visible ? (
+          <a
+            href={publicPath}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-11 items-center gap-1.5 rounded-full border border-[#e5e7eb] px-4 text-sm font-medium text-[#111827] hover:bg-[#f3f4f6]"
+          >
+            <ExternalLink className="h-4 w-4" />
+            Preview
+          </a>
+        ) : null}
+      </div>
+    </section>
+  );
+}

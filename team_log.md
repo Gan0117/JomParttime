@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
 **Last updated:** 2026-12-05 MYT  
-**Current Sprint / Phase:** P2-T3 Bidirectional Reviews (`feature/p2-reviews`, stacked on `feature/p2-marketplace` → `feature/p2-layout`, awaiting merge)  
+**Current Sprint / Phase:** P2-T4 Public Work Passport & Dashboards (`feature/p2-passport`, stacked on `feature/p2-reviews` → `feature/p2-marketplace` → `feature/p2-layout`, awaiting merge). All P2 tasks code-complete.  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -16,7 +16,7 @@
 | P2-T1: Global Layout & Landing Page | P2 / Claude Code | `feature/p2-layout` | Completed (awaiting merge to `main`) | Public landing `/`, role-aware `(dashboard)` shell (top nav + mobile tab bar + user menu/sign-out), minimal `/dashboard` home |
 | P2-T2: Job Marketplace & Applicants | P2 | `feature/p2-marketplace` | Completed (awaiting merge; merge `feature/p2-layout` first) | Employer profile, job CRUD, marketplace + filters, apply with conflict check, applicant review (Accept/Reject, wa.me, ComCard, Passport), worker applications tracker; 16 unit tests |
 | P2-T3: Bidirectional Reviews | P2 | `feature/p2-reviews` | Completed (awaiting merge; merge `feature/p2-marketplace` first) | `review.service.ts`, `/api/reviews*`, `/reviews` (To review / Given / Received + modal), review links on applicant and application cards; 10 unit tests |
-| P2-T4: Public Work Passport & Dashboards | P2 | `feature/p2-passport` | Pending | Depends on Phase 0 + Reviews |
+| P2-T4: Public Work Passport & Dashboards | P2 | `feature/p2-passport` | Completed (awaiting merge; merge `feature/p2-reviews` first) | `passport.service.ts`, `/api/passport/{me,settings,public/[token]}`, `/passport` (visibility + copy link + completion), public `/passport/public/[token]`, role dashboards on `/dashboard`; 6 unit tests |
 
 ## 2. Implemented Features
 - Initialized Next.js App Router Modular Monolith (`next@16.5.0`, React 19, TypeScript `strict: true`, Tailwind CSS v4, ESLint).
@@ -34,13 +34,20 @@
 - **P1-M5 Compulsory Live Camera Attendance & Watermarking:** Implemented `shared/lib/attendance-math.ts` (`calculateVerifiedHours`, `canTransitionAttendance`), `shared/validations/attendance.ts`, `backend/services/watermark.service.ts` (`sharp` + inline SVG overlay + SHA-256), `backend/services/attendance.service.ts`, `/api/attendance/*` (`runtime = "nodejs"` on check-in/out, verify, flag), `useCamera` / `useGeolocation` hooks (no gallery fallback), `/attendance`, `/attendance/[applicationId]`, `/employer/jobs/[id]/attendance` UI, and `tests/attendance.test.ts` (5/5 passing).
 
 ## 3. In Progress
-- P2-T1 (`feature/p2-layout`), P2-T2 (`feature/p2-marketplace`) and P2-T3 (`feature/p2-reviews`) complete, each branched from the previous one; merge in that order. Next: P2-T4 Passport & Dashboards.
+- P2-T1 (`feature/p2-layout`) → P2-T2 (`feature/p2-marketplace`) → P2-T3 (`feature/p2-reviews`) → P2-T4 (`feature/p2-passport`) complete, each branched from the previous one; merge in that order (or merge `feature/p2-passport` alone, which contains all four).
+- **Not yet verified end-to-end against the live DB** on the P2 machine: `.env` `DATABASE_URL` / `DIRECT_URL` still hold the `[PROJECT-REF]` / `[PASSWORD]` placeholders.
 
 ## 4. Next / Pending Dependencies
 - **Live Environment:** `.env` / `.env.local` configured for Supabase PostgreSQL; initial migration `20261204095900_init`, `prisma/sql/check_constraints.sql`, and `prisma/seed.ts` applied. Ensure `ILMU_API_BASE_URL` and `ILMU_API_KEY` are set before P1-M2/M3.
 - **Supabase Dashboard:** Ensure email confirmation is disabled for MVP and private Storage buckets `comcards` and `attendance` are created.
 
 ## 5. API, Schema & Environment Changes
+- **Passport & Dashboard APIs (P2-T4):**
+  - `GET /api/passport/me` (`WORKER`): own passport + `token`, `isPublic`, `publicPath`, completion checklist.
+  - `PATCH /api/passport/settings` (`WORKER`): `{ isPassportPublic: boolean }`.
+  - `GET /api/passport/public/:token` (no auth): strict allowlist (name, headline, bio, avatar, skills, languages, member-since, reputation, endorsements, categories, verified history, recent employer reviews). `404 NOT_FOUND` for both private and unknown tokens. Never returns email, phone, GPS, photos, height/weight or internal IDs.
+  - Aggregation: shifts/hours from `Attendance.verificationStatus = VERIFIED` only; rating/endorsements from published `EMPLOYER_TO_WORKER` reviews.
+  - `/dashboard` is server-rendered from `dashboard.service.ts` (no public API).
 - **Review APIs (P2-T3):**
   - `GET /api/reviews`: Review inbox for the signed-in Worker or Employer: review tasks (one per attendance past `NOT_STARTED`, with `eligible` / `blockReason` / `myReview`), reviews received, summary counts.
   - `POST /api/reviews`: Submit `{ attendanceId, direction, rating 1-5, tags[], comment? }`. Direction must match the caller's role; `authorUserId` always comes from the session. `409 REVIEW_LOCKED` unless attendance is `CHECKED_OUT` or `VERIFIED`; `409 DUPLICATE_REVIEW` on the `@@unique([attendanceId, direction])` constraint; `403` unless the caller owns the attendance (worker) or the job (employer).
@@ -96,6 +103,18 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 MYT — P2 / Claude Code — P2-T4: Public Work Passport & Role Dashboards
+- **Branch:** `feature/p2-passport` (branched from `feature/p2-reviews`)
+- **Implemented:** `passport.service.ts` (aggregation from verified attendance + published PIC reviews, completion checklist, visibility toggle, public lookup by opaque token with 404 for private), 3 passport API routes, `/passport` (visibility switch, Copy Passport Link, preview, completion meter, full passport preview), public `/passport/public/[token]` outside the app shell (obsidian hero, endorsements `Tag · n`, skills/languages/experience rail, verified shift history, employer feedback, `noindex` metadata, custom not-found), `dashboard.service.ts` + role dashboards replacing the T1 placeholder: worker (§15.5: welcome, check-in/out reminders, confirmed/pending/verified-hours/reviews-to-give stats, conflict alert, upcoming shifts, pending applications, recent decisions, passport completion) and employer (§15.6: active jobs, applications, selected workers, to-verify, reviews-to-give, upcoming shifts with fill counts, pending verifications linking to P1 attendance page, recent worker reviews).
+- **Files Created:** `shared/lib/passport-rules.ts`, `shared/validations/passport.ts`, `shared/validations/dashboard.ts`, `backend/services/passport.service.ts`, `backend/services/dashboard.service.ts`, `app/api/passport/me/route.ts`, `app/api/passport/settings/route.ts`, `app/api/passport/public/[token]/route.ts`, `app/(dashboard)/passport/page.tsx`, `app/passport/public/[token]/{page,not-found}.tsx`, `frontend/components/passport/{PassportView,PassportSettingsCard,PassportCompletionCard}.tsx`, `frontend/components/layout/{DashboardParts,WorkerDashboard,EmployerDashboard}.tsx`, `tests/passport-rules.test.ts`.
+- **Files Modified:** `app/(dashboard)/dashboard/page.tsx`, `team_log.md`. **Deleted:** `frontend/components/layout/DashboardWelcome.tsx` (T1 placeholder).
+- **API / Schema / Env Changes:** See Section 5 (Passport & Dashboard APIs). Zero Prisma schema changes.
+- **Validation:** `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm test` (65/65 passed, 6 new), `npm run build` (exit 0).
+- **Known Issues / Next Dependency:**
+  - FR-08.8 (customise public sections, P1 priority) not implemented: only whole-passport visibility.
+  - P1's `/profile` also has a visibility toggle; both write `WorkerProfile.isPassportPublic`.
+  - P1: please acknowledge the new shared files `shared/lib/passport-rules.ts`, `shared/validations/passport.ts` and `shared/validations/dashboard.ts`.
 
 ### 2026-12-05 MYT — P2 / Claude Code — P2-T3: Bidirectional Reviews & Endorsements
 - **Branch:** `feature/p2-reviews` (branched from `feature/p2-marketplace`)
