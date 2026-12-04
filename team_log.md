@@ -1,8 +1,8 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-04 18:15 MYT  
-**Current Sprint / Phase:** P1-M4 (Automated Conflict-Free Shift Calendar & `.ics` Export)  
-**Build Status:** Passing (`npm test` 6/6, `npx tsc --noEmit`, `npm run lint`, `npm run build` all exited 0)
+**Last updated:** 2026-12-04 18:41 MYT  
+**Current Sprint / Phase:** P1-M5 (Compulsory Live Camera Attendance & PIC Verification — Merged to `main`)  
+**Build Status:** Passing (`npm test` 11/11, `npx tsc --noEmit`, `npm run lint`, `npm run build` all exited 0; `npm run dev` verified 200 OK)
 
 ## 1. Module Status Overview
 | Module | Owner | Branch | Status | Notes |
@@ -11,8 +11,8 @@
 | P1-M1: Auth & Onboarding | P1 / Antigravity | `main` (merged from `feature/p1-auth-profile`) | Merged to `main` | Zod schemas, `auth.service.ts`, `/api/auth/{register,login,logout,session}`, `/login` & `/register` UI + initial Supabase Prisma migration & seed |
 | P1-M2: ILMU AI & ComCard | P1 / Antigravity | `main` (merged from `feature/p1-comcard`) | Merged to `main` | `ilmu.service.ts` (15s timeout + Zod), `comcard.service.ts`, `storage.ts`, `/api/profile/worker*`, `/api/ai/comcard`, `/profile` UI |
 | P1-M3: JomParttime Bot | P1 / Antigravity | `main` (merged from `feature/p1-bot-capture`) | Merged to `main` | `capture.service.ts`, `/api/captures/*`, `/api/ai/{job-extraction,change-detection}`, `/bot` UI (EN/BM/Manglish/ZH + conflict & diff cards) |
-| P1-M4: Unified Calendar & Conflict Engine | P1 / Antigravity | `feature/p1-calendar` | Completed | `calendar-math.ts`, `calendar.service.ts`, `/api/calendar/{,check-conflict,export}`, `/calendar` UI, 6/6 unit tests |
-| P1-M5: Live Camera Attendance & Watermark | P1 | `feature/p1-attendance` | Pending | Depends on Phase 0 + Supabase `attendance` bucket |
+| P1-M4: Unified Calendar & Conflict Engine | P1 / Antigravity | `main` (merged from `feature/p1-calendar`) | Merged to `main` | `calendar-math.ts`, `calendar.service.ts`, `/api/calendar/{,check-conflict,export}`, `/calendar` UI, 6/6 unit tests |
+| P1-M5: Live Camera Attendance & Watermark | P1 / Antigravity | `main` (merged from `feature/p1-attendance`) | Completed & Merged to `main` | Compulsory `getUserMedia` camera (no gallery fallback), `sharp`+SVG watermark + SHA-256, `/api/attendance/[id]/*` (unified `[id]` slug), `/attendance*`, `/employer/jobs/[id]/attendance`, 5/5 unit tests |
 | P2-T1: Global Layout & Landing Page | P2 | `feature/p2-layout` | Pending | Ready to branch after Phase 0 merges to `main` |
 | P2-T2: Job Marketplace & Applicants | P2 | `feature/p2-marketplace` | Pending | Depends on Phase 0 + P1 calendar conflict check |
 | P2-T3: Bidirectional Reviews | P2 | `feature/p2-reviews` | Pending | Depends on Phase 0 + Attendance |
@@ -31,6 +31,7 @@
 - **P1-M2 ILMU AI & ComCard:** Implemented `shared/validations/profile.ts` (`comCardExtractionSchema`, `updateWorkerProfileSchema`), `backend/supabase/storage.ts` (private `comcards` bucket validation + signed URLs), `backend/services/ilmu.service.ts` (`callIlmuJson` 15s timeout + Zod + `extractComCardWithIlmu`), `backend/services/comcard.service.ts`, `GET/PUT /api/profile/worker`, `POST /api/profile/worker/comcard`, `POST /api/ai/comcard`, and Human-in-the-Loop `/profile` UI (`ComCardUpload`, `ComCardReviewForm`, `WorkerProfileForm`).
 - **P1-M3 JomParttime Bot:** Implemented `shared/validations/capture.ts` (`externalJobExtractionSchema`, `scheduleChangeDetectionSchema`), extended `ilmu.service.ts` (`extractExternalJobWithIlmu` with MYT reference timestamp, `detectScheduleChangeWithIlmu`), `backend/services/capture.service.ts` (strict worker ownership, half-open overlap check, `PENDING_CONFIRMATION` → `CONFIRMED`/`CONFLICTED`/`CANCELLED`), `/api/captures/*`, `/api/ai/{job-extraction,change-detection}`, and `/bot` UI (`ChatCaptureInput`, `ExtractionPreviewCard`, `ScheduleDiffCard`).
 - **P1-M4 Unified Calendar & Conflict Engine:** Implemented `shared/validations/calendar.ts`, `shared/lib/calendar-math.ts` (`hasTimeOverlap`, `hasBufferGapWarning`, RFC 5545 `buildIcsContent`), `backend/services/calendar.service.ts` (merges `Application(ACCEPTED)` + `JobCapture`), `GET /api/calendar`, `POST /api/calendar/check-conflict`, `GET /api/calendar/export`, `/calendar` UI (`ShiftCalendar`, `EventBadge`, `ConflictAlertDialog`), and `tests/calendar.test.ts` (6/6 passing).
+- **P1-M5 Compulsory Live Camera Attendance & Watermarking:** Implemented `shared/lib/attendance-math.ts` (`calculateVerifiedHours`, `canTransitionAttendance`), `shared/validations/attendance.ts`, `backend/services/watermark.service.ts` (`sharp` + inline SVG overlay + SHA-256), `backend/services/attendance.service.ts`, `/api/attendance/*` (`runtime = "nodejs"` on check-in/out, verify, flag), `useCamera` / `useGeolocation` hooks (no gallery fallback), `/attendance`, `/attendance/[applicationId]`, `/employer/jobs/[id]/attendance` UI, and `tests/attendance.test.ts` (5/5 passing).
 
 ## 3. In Progress
 - None (Phase 0 merged to `main`; P1 and P2 can now branch off `main` cleanly).
@@ -40,6 +41,10 @@
 - **Supabase Dashboard:** Ensure email confirmation is disabled for MVP and private Storage buckets `comcards` and `attendance` are created.
 
 ## 5. API, Schema & Environment Changes
+- **Attendance & PIC Verification APIs (P1-M5):**
+  - `GET /api/attendance` & `GET /api/attendance/[id]` (where `[id]` = `applicationId`): Worker's accepted shifts & signed watermarked photo URLs.
+  - `POST /api/attendance/[id]/check-in` & `POST /api/attendance/[id]/check-out` (`runtime = "nodejs"`, where `[id]` = `applicationId`): Server MYT timestamp, SHA-256 raw hash, `sharp`+SVG watermark, private `attendance` bucket storage, `verifiedHours` calculation.
+  - `PATCH /api/attendance/[id]/verify` & `PATCH /api/attendance/[id]/flag` (where `[id]` = `attendanceId`): Employer/PIC verification (`VERIFIED` / `FLAGGED_FOR_REVIEW`), zero automated FFK penalties.
 - **Unified Calendar & Conflict APIs (P1-M4):**
   - `GET /api/calendar`: Returns unified `CalendarEventDto[]` + `{ total, confirmed, pending, conflicted }` summary.
   - `POST /api/calendar/check-conflict`: Validates `{ startAt, endAt, excludeId?, bufferMinutes? }` and returns `{ hasConflict, conflicts, bufferWarnings }` (ready for P2's `/marketplace/[id]` Apply flow).
@@ -67,6 +72,24 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-04 18:41 MYT — P1 / Antigravity — Unify `/api/attendance/[id]/*` Slug & Merge P1-M5 to `main`
+- **Branch:** `feature/p1-attendance` → `main`
+- **Implemented:** Unified sibling dynamic route segments under `app/api/attendance/` to `[id]` (`[id]/route.ts`, `[id]/check-in/route.ts`, `[id]/check-out/route.ts`, `[id]/verify/route.ts`, `[id]/flag/route.ts`) to resolve Next.js App Router dynamic slug collision (`'applicationId' !== 'id'`). Verified `npm run dev` boots cleanly (`GET / 200`), ran full pre-merge gate, and merged P1-M5 into `main`.
+- **Files Created:** `app/api/attendance/[id]/route.ts`, `app/api/attendance/[id]/check-in/route.ts`, `app/api/attendance/[id]/check-out/route.ts` (moved from `app/api/attendance/[applicationId]/`).
+- **Files Modified:** `team_log.md`.
+- **API / Schema / Env Changes:** Unified dynamic folder name under `app/api/attendance/` to `[id]` (HTTP URLs unchanged).
+- **Validation:** `npm run dev` (`GET / 200`, zero stderr), `npm test` (11/11 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
+- **Known Issues / Next Dependency:** All P1 modules (Phase 0 + M1–M5) are merged on `main` and ready for P2 integration.
+
+### 2026-12-04 18:26 MYT — P1 / Antigravity — P1-M5: Compulsory Live Camera Attendance, `sharp` Watermarking & PIC Verification
+- **Branch:** `feature/p1-attendance` (ready for Director review; not merged to `main`; P1-M4 merged to `main` as `b50763c`)
+- **Implemented:** `attendance-math.ts`, `watermark.service.ts` (`sharp` + inline SVG overlay + SHA-256), `attendance.service.ts` (private `attendance` bucket original + watermarked uploads, server MYT timestamps, `verifiedHours`, PIC verify/flag), 6 attendance API routes (`runtime = "nodejs"` on check-in/out), `useCamera`/`useGeolocation` hooks, `LiveCameraCapture` (obsidian `#09090b`, zero gallery fallback), `WatermarkPreview`, `PicVerifyCard`, `/attendance`, `/attendance/[applicationId]`, `/employer/jobs/[id]/attendance`, and 5 unit tests (`tests/attendance.test.ts`).
+- **Files Created:** `shared/lib/attendance-math.ts`, `shared/validations/attendance.ts`, `backend/services/watermark.service.ts`, `backend/services/attendance.service.ts`, `app/api/attendance/route.ts`, `app/api/attendance/[applicationId]/route.ts`, `app/api/attendance/[applicationId]/check-in/route.ts`, `app/api/attendance/[applicationId]/check-out/route.ts`, `app/api/attendance/[id]/verify/route.ts`, `app/api/attendance/[id]/flag/route.ts`, `frontend/hooks/useCamera.ts`, `frontend/hooks/useGeolocation.ts`, `frontend/components/attendance/LiveCameraCapture.tsx`, `frontend/components/attendance/WatermarkPreview.tsx`, `frontend/components/attendance/PicVerifyCard.tsx`, `app/(dashboard)/attendance/page.tsx`, `app/(dashboard)/attendance/[applicationId]/page.tsx`, `app/(dashboard)/employer/jobs/[id]/attendance/page.tsx`, `tests/attendance.test.ts`.
+- **Files Modified:** `team_log.md`.
+- **API / Schema / Env Changes:** Added `/api/attendance*` endpoints. Requires private `attendance` bucket in Supabase Storage.
+- **Validation:** `npm test` (11/11 passed: 5 attendance + 6 calendar), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
+- **Known Issues / Next Dependency:** All P1 core modules (M1–M5) are now complete; ready to merge P1-M5 into `main` for P2 integration and end-to-end pilot testing.
 
 ### 2026-12-04 18:15 MYT — P1 / Antigravity — P1-M4: Automated Conflict-Free Shift Calendar & `.ics` Export
 - **Branch:** `feature/p1-calendar` (ready for Director review; not merged to `main`; P1-M3 merged to `main` as `7eaa183`)
