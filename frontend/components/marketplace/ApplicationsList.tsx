@@ -1,0 +1,131 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Briefcase, Camera, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { apiClient, ApiClientError } from "@/frontend/lib/api-client";
+import { StatusPill } from "@/frontend/components/marketplace/StatusPill";
+import { formatMytDate, formatMytTimeRange, formatPay } from "@/frontend/components/marketplace/format";
+import type { WorkerApplicationDto } from "@/shared/validations/job";
+
+const TABS = [
+  { key: "ALL", label: "All" },
+  { key: "PENDING", label: "Pending" },
+  { key: "ACCEPTED", label: "Accepted" },
+  { key: "REJECTED", label: "Not selected" },
+  { key: "WITHDRAWN", label: "Withdrawn" },
+] as const;
+
+export function ApplicationsList({ applications }: { applications: WorkerApplicationDto[] }) {
+  const router = useRouter();
+  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("ALL");
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const visible = tab === "ALL" ? applications : applications.filter((app) => app.status === tab);
+
+  async function withdraw(id: string) {
+    if (!window.confirm("Withdraw this application? The employer will see it as withdrawn.")) return;
+    setBusyId(id);
+    try {
+      await apiClient(`/api/applications/${id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: "WITHDRAWN" }),
+      });
+      toast.success("Application withdrawn.");
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof ApiClientError ? error.message : "Unable to withdraw right now.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div>
+      <div role="tablist" className="-mx-1 flex gap-1 overflow-x-auto pb-1">
+        {TABS.map((item) => {
+          const count =
+            item.key === "ALL" ? applications.length : applications.filter((app) => app.status === item.key).length;
+          const active = tab === item.key;
+          return (
+            <button
+              key={item.key}
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(item.key)}
+              className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium ${
+                active ? "bg-[#09090b] text-white" : "border border-[#e5e7eb] bg-white text-[#374151] hover:bg-[#f3f4f6]"
+              }`}
+            >
+              {item.label}
+              <span className={`tabular-nums ${active ? "text-white/70" : "text-[#9ca3af]"}`}>{count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {visible.length === 0 ? (
+        <div className="mt-6 rounded-[20px] border border-[#e5e7eb] p-10 text-center">
+          <Briefcase className="mx-auto h-8 w-8 text-[#9ca3af]" />
+          <h2 className="mt-3 font-heading text-lg font-semibold text-[#09090b]">No applications here yet</h2>
+          <p className="mt-1 text-sm text-[#6b7280]">Find a shift that fits your schedule.</p>
+          <Link
+            href="/marketplace"
+            className="mt-5 inline-flex h-11 items-center rounded-full bg-[#09090b] px-5 text-sm font-semibold text-white"
+          >
+            Browse Jobs
+          </Link>
+        </div>
+      ) : (
+        <ul className="mt-4 space-y-3">
+          {visible.map((app) => (
+            <li key={app.id} className="rounded-2xl border border-[#e5e7eb] bg-white p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <Link
+                    href={`/marketplace/${app.job.id}`}
+                    className="font-heading text-base font-semibold text-[#111827] hover:text-[#1d4ed8]"
+                  >
+                    {app.job.title}
+                  </Link>
+                  <p className="text-sm text-[#6b7280]">{app.job.companyName}</p>
+                  <p className="mt-1.5 text-[13px] tabular-nums text-[#374151]">
+                    {formatMytDate(app.job.startAt)} · {formatMytTimeRange(app.job.startAt, app.job.endAt)} ·{" "}
+                    {formatPay(app.job.hourlyRate, app.job.totalPayment)}
+                  </p>
+                  <p className="text-[13px] text-[#6b7280]">{app.job.venue}</p>
+                </div>
+                <StatusPill status={app.status} />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {app.status === "ACCEPTED" ? (
+                  <Link
+                    href={`/attendance/${app.id}`}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#09090b] px-4 text-sm font-semibold text-white"
+                  >
+                    <Camera className="h-4 w-4" />
+                    Check-In / Out
+                  </Link>
+                ) : null}
+                {app.canWithdraw ? (
+                  <button
+                    type="button"
+                    onClick={() => withdraw(app.id)}
+                    disabled={busyId === app.id}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#e5e7eb] px-4 text-sm font-medium text-[#374151] hover:bg-[#f3f4f6] disabled:text-[#9ca3af]"
+                  >
+                    {busyId === app.id ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    Withdraw
+                  </button>
+                ) : null}
+                <span className="ml-auto text-xs text-[#9ca3af]">Applied {formatMytDate(app.appliedAt)}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

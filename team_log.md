@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
 **Last updated:** 2026-12-05 MYT  
-**Current Sprint / Phase:** P2-T1 Global Layout & Landing Page (`feature/p2-layout`, awaiting merge)  
+**Current Sprint / Phase:** P2-T2 Job Marketplace & Applicants (`feature/p2-marketplace`, stacked on `feature/p2-layout`, awaiting merge)  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -14,7 +14,7 @@
 | P1-M4: Unified Calendar & Conflict Engine | P1 / Antigravity | `main` (merged from `feature/p1-calendar`) | Merged to `main` | `calendar-math.ts`, `calendar.service.ts`, `/api/calendar/{,check-conflict,export}`, `/calendar` UI, 6/6 unit tests |
 | P1-M5: Live Camera Attendance & Watermark | P1 / Antigravity | `main` (merged from `feature/p1-attendance`) | Completed & Merged to `main` | Compulsory `getUserMedia` camera (no gallery fallback), `sharp`+SVG watermark + SHA-256, `/api/attendance/[id]/*` (unified `[id]` slug), `/attendance*`, `/employer/jobs/[id]/attendance`, 5/5 unit tests |
 | P2-T1: Global Layout & Landing Page | P2 / Claude Code | `feature/p2-layout` | Completed (awaiting merge to `main`) | Public landing `/`, role-aware `(dashboard)` shell (top nav + mobile tab bar + user menu/sign-out), minimal `/dashboard` home |
-| P2-T2: Job Marketplace & Applicants | P2 | `feature/p2-marketplace` | Pending | Depends on Phase 0 + P1 calendar conflict check |
+| P2-T2: Job Marketplace & Applicants | P2 | `feature/p2-marketplace` | Completed (awaiting merge; merge `feature/p2-layout` first) | Employer profile, job CRUD, marketplace + filters, apply with conflict check, applicant review (Accept/Reject, wa.me, ComCard, Passport), worker applications tracker; 16 unit tests |
 | P2-T3: Bidirectional Reviews | P2 | `feature/p2-reviews` | Pending | Depends on Phase 0 + Attendance |
 | P2-T4: Public Work Passport & Dashboards | P2 | `feature/p2-passport` | Pending | Depends on Phase 0 + Reviews |
 
@@ -34,13 +34,22 @@
 - **P1-M5 Compulsory Live Camera Attendance & Watermarking:** Implemented `shared/lib/attendance-math.ts` (`calculateVerifiedHours`, `canTransitionAttendance`), `shared/validations/attendance.ts`, `backend/services/watermark.service.ts` (`sharp` + inline SVG overlay + SHA-256), `backend/services/attendance.service.ts`, `/api/attendance/*` (`runtime = "nodejs"` on check-in/out, verify, flag), `useCamera` / `useGeolocation` hooks (no gallery fallback), `/attendance`, `/attendance/[applicationId]`, `/employer/jobs/[id]/attendance` UI, and `tests/attendance.test.ts` (5/5 passing).
 
 ## 3. In Progress
-- P2-T1 on `feature/p2-layout` (complete, awaiting merge). Next: P2-T2 Marketplace on `feature/p2-marketplace`.
+- P2-T1 (`feature/p2-layout`) and P2-T2 (`feature/p2-marketplace`, branched from p2-layout) complete, awaiting merge in that order. Next: P2-T3 Reviews.
 
 ## 4. Next / Pending Dependencies
 - **Live Environment:** `.env` / `.env.local` configured for Supabase PostgreSQL; initial migration `20261204095900_init`, `prisma/sql/check_constraints.sql`, and `prisma/seed.ts` applied. Ensure `ILMU_API_BASE_URL` and `ILMU_API_KEY` are set before P1-M2/M3.
 - **Supabase Dashboard:** Ensure email confirmation is disabled for MVP and private Storage buckets `comcards` and `attendance` are created.
 
 ## 5. API, Schema & Environment Changes
+- **Marketplace & Employer APIs (P2-T2):**
+  - `GET/PUT /api/profile/employer`: Employer company/PIC profile (`EMPLOYER` only).
+  - `GET /api/jobs` (any signed-in user; `q`, `location`, `category`, `date` (MYT day), `minRate` filters; `OPEN` + not-ended only) & `POST /api/jobs` (`EMPLOYER`; `publish: true` → `OPEN`, else `DRAFT`).
+  - `GET /api/jobs/:id` (DRAFT/CANCELLED visible to owner only; includes worker's own application + P1 `detectConflicts` result), `PUT /api/jobs/:id` (owner; partial fields + `status` via `canTransitionJobStatus`), `DELETE /api/jobs/:id` (owner; deletes an untouched DRAFT, else OPEN→CLOSED / DRAFT→CANCELLED).
+  - `POST /api/jobs/:id/apply` (`WORKER`; only OPEN + not started; duplicate → `409 ALREADY_APPLIED`; WITHDRAWN re-applies; overlap → `409 CONFLICT_UNACKNOWLEDGED` unless `acknowledgeConflict: true`).
+  - `GET /api/jobs/:id/applications` (owner): applicants with skills/languages, signed ComCard URL, public passport path, rating/verified-shift counts, `wa.me` link, pending-applicant conflicts.
+  - `PATCH /api/applications/:id/status`: employer `ACCEPTED`/`REJECTED` on own jobs (accept re-runs conflict check, `acknowledgeConflict` to override); worker `WITHDRAWN` on own PENDING or pre-check-in ACCEPTED.
+  - `GET /api/applications/my` (`WORKER`).
+  - **New shared files (P2-authored, in P1-owned `shared/`; no existing P1 file changed):** `shared/validations/job.ts` (Zod schemas + DTOs) and `shared/lib/job-rules.ts` (pure rules). P1 please acknowledge or move.
 - **Employer / PIC Bot APIs & Schema (P1 Enhancement):**
   - `prisma/schema.prisma`: Added `telegramChatId String? @unique` on `EmployerProfile` + migration `20261204144900_add_employer_telegram_chat_id`.
   - `GET` & `POST /api/bot/employer`: Employer bot drafts/roster & Telegram link status; extracts pasted job posts into `Job` (`status: "DRAFT"` only, never auto-`OPEN`).
@@ -81,6 +90,19 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 MYT — P2 / Claude Code — P2-T2: Job Marketplace & Employer Applicant Management
+- **Branch:** `feature/p2-marketplace` (branched from `feature/p2-layout`)
+- **Implemented:** `job.service.ts` (marketplace listing/filters, job detail with P1 `detectConflicts`, apply with duplicate/closed/started checks, employer CRUD + status transitions, applicant review with ratings/verified shifts/signed ComCard/wa.me, accept/reject/withdraw with ownership and conflict checks), `employer-profile.service.ts`, 7 API route files, worker pages `/marketplace`, `/marketplace/[id]` (Detail + sticky schedule rail, conflict callout, conflict acknowledgement before Apply), `/applications` (status tabs, withdraw, check-in link), employer pages `/employer/profile`, `/employer/jobs`, `/employer/jobs/new`, `/employer/jobs/[id]` (edit, publish/close/reopen/cancel/delete-draft, applicants grouped Pending/Selected/Other, link to P1 attendance page).
+- **Files Created:** `shared/lib/job-rules.ts`, `shared/validations/job.ts`, `backend/services/job.service.ts`, `backend/services/employer-profile.service.ts`, `app/api/jobs/route.ts`, `app/api/jobs/[id]/route.ts`, `app/api/jobs/[id]/apply/route.ts`, `app/api/jobs/[id]/applications/route.ts`, `app/api/applications/my/route.ts`, `app/api/applications/[id]/status/route.ts`, `app/api/profile/employer/route.ts`, `app/(dashboard)/marketplace/page.tsx`, `app/(dashboard)/marketplace/[id]/page.tsx`, `app/(dashboard)/applications/page.tsx`, `app/(dashboard)/employer/profile/page.tsx`, `app/(dashboard)/employer/jobs/page.tsx`, `app/(dashboard)/employer/jobs/new/page.tsx`, `app/(dashboard)/employer/jobs/[id]/page.tsx`, `frontend/components/marketplace/{format.ts,StatusPill,JobCard,JobFilters,ConflictBanner,ApplyPanel,JobDetailView,ApplicationsList,JobForm,EmployerProfileForm,ApplicantCard,EmployerJobManager,EmployerJobList}.tsx`, `tests/job-rules.test.ts`.
+- **Files Modified:** `team_log.md`.
+- **API / Schema / Env Changes:** See Section 5 (Marketplace & Employer APIs). Zero Prisma schema changes.
+- **Validation:** `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm test` (49/49 passed, 16 new), `npm run build` (exit 0). **Not run end-to-end against a live DB**: no Supabase `.env` on the P2 machine.
+- **Known Issues / Next Dependency:**
+  - Conflicts warn, never block: workers and employers confirm an overlap explicitly (no auto-cancel, no penalty).
+  - Accepting beyond `requiredWorkers` is allowed (shown as "x of y selected"), not blocked.
+  - Height/weight are deliberately not shown to employers (no visibility-control field in schema yet).
+  - FR-03.9 / FR-10.1 notifications: status is visible on `/applications`; no notification records yet.
 
 ### 2026-12-05 MYT — P2 / Claude Code — P2-T1: Global Layout & Landing Page
 - **Branch:** `feature/p2-layout`

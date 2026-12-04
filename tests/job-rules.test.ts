@@ -1,0 +1,132 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  buildWhatsAppUrl,
+  canEmployerDecide,
+  canTransitionJobStatus,
+  canWorkerWithdraw,
+  getApplyBlockReason,
+  getMytDayRange,
+  normalizeMalaysianPhone,
+} from "@/shared/lib/job-rules";
+import {
+  createJobSchema,
+  updateApplicationStatusSchema,
+  updateEmployerProfileSchema,
+} from "@/shared/validations/job";
+
+const now = new Date("2026-12-05T12:00:00+08:00");
+const future = new Date("2026-12-12T09:00:00+08:00");
+
+describe("Marketplace job status transitions", () => {
+  it("allows DRAFT→OPEN, OPEN↔CLOSED and cancellation", () => {
+    assert.equal(canTransitionJobStatus("DRAFT", "OPEN"), true);
+    assert.equal(canTransitionJobStatus("OPEN", "CLOSED"), true);
+    assert.equal(canTransitionJobStatus("CLOSED", "OPEN"), true);
+    assert.equal(canTransitionJobStatus("OPEN", "CANCELLED"), true);
+  });
+
+  it("treats CANCELLED as terminal and blocks OPEN→DRAFT", () => {
+    assert.equal(canTransitionJobStatus("CANCELLED", "OPEN"), false);
+    assert.equal(canTransitionJobStatus("OPEN", "DRAFT"), false);
+  });
+});
+
+describe("Apply eligibility (FR-03 / §21)", () => {
+  it("allows applying to an OPEN future shift", () => {
+    assert.equal(getApplyBlockReason({ status: "OPEN", startAt: future }, now), null);
+  });
+
+  it("rejects closed jobs (TC: closed jobs cannot receive applications)", () => {
+    assert.equal(getApplyBlockReason({ status: "CLOSED", startAt: future }, now), "JOB_NOT_OPEN");
+    assert.equal(getApplyBlockReason({ status: "DRAFT", startAt: future }, now), "JOB_NOT_OPEN");
+  });
+
+  it("rejects shifts that already started", () => {
+    assert.equal(
+      getApplyBlockReason({ status: "OPEN", startAt: new Date("2026-12-05T11:00:00+08:00") }, now),
+      "JOB_STARTED"
+    );
+  });
+});
+
+describe("Application decisions", () => {
+  it("lets workers withdraw pending, or accepted before check-in only", () => {
+    assert.equal(canWorkerWithdraw("PENDING", null), true);
+    assert.equal(canWorkerWithdraw("ACCEPTED", "NOT_STARTED"), true);
+    assert.equal(canWorkerWithdraw("ACCEPTED", "CHECKED_IN"), false);
+    assert.equal(canWorkerWithdraw("REJECTED", null), false);
+  });
+
+  it("lets employers accept/reject pending and blocks deciding on withdrawn", () => {
+    assert.equal(canEmployerDecide("PENDING", "ACCEPTED", null), true);
+    assert.equal(canEmployerDecide("PENDING", "REJECTED", null), true);
+    assert.equal(canEmployerDecide("WITHDRAWN", "ACCEPTED", null), false);
+    assert.equal(canEmployerDecide("ACCEPTED", "ACCEPTED", null), false);
+  });
+
+  it("blocks unselecting a worker once attendance has started", () => {
+    assert.equal(canEmployerDecide("ACCEPTED", "REJECTED", "NOT_STARTED"), true);
+    assert.equal(canEmployerDecide("ACCEPTED", "REJECTED", "CHECKED_OUT"), false);
+  });
+});
+
+describe("wa.me coordination link", () => {
+  it("normalises Malaysian numbers to country code 60", () => {
+    assert.equal(normalizeMalaysianPhone("012-345 6789"), "60123456789");
+    assert.equal(normalizeMalaysianPhone("+60 12-345 6789"), "60123456789");
+    assert.equal(normalizeMalaysianPhone("0060123456789"), "60123456789");
+    assert.equal(normalizeMalaysianPhone("123456789"), "60123456789");
+  });
+
+  it("returns null for missing or invalid phones", () => {
+    assert.equal(normalizeMalaysianPhone(null), null);
+    assert.equal(normalizeMalaysianPhone("12"), null);
+    assert.equal(buildWhatsAppUrl("", "hi"), null);
+  });
+
+  it("encodes the prefilled message", () => {
+    assert.equal(
+      buildWhatsAppUrl("0123456789", "Hi Aina & team"),
+      "https://wa.me/60123456789?text=Hi%20Aina%20%26%20team"
+    );
+  });
+});
+
+describe("Job validation schemas", () => {
+  const base = {
+    title: "KLCC Brand Promoter",
+    description: "Sample distribution",
+    venue: "Suria KLCC",
+    jobDate: "2026-12-13",
+    startTime: "10:00",
+    endTime: "20:00",
+    requiredWorkers: 4,
+  };
+
+  it("accepts a valid job and defaults publish to true", () => {
+    const parsed = createJobSchema.parse(base);
+    assert.equal(parsed.publish, true);
+  });
+
+  it("rejects end time before start time (job_valid_time_range)", () => {
+    const result = createJobSchema.safeParse({ ...base, startTime: "18:00", endTime: "10:00" });
+    assert.equal(result.success, false);
+  });
+
+  it("only allows ACCEPTED, REJECTED or WITHDRAWN as status updates", () => {
+    assert.equal(updateApplicationStatusSchema.safeParse({ status: "PENDING" }).success, false);
+    assert.equal(updateApplicationStatusSchema.safeParse({ status: "ACCEPTED" }).success, true);
+  });
+
+  it("normalises an empty employer website to null", () => {
+    const parsed = updateEmployerProfileSchema.parse({ companyName: "JomEvents Sdn Bhd", website: "" });
+    assert.equal(parsed.website, null);
+  });
+
+  it("computes a MYT day range for date filters", () => {
+    const { start, end } = getMytDayRange("2026-12-13");
+    assert.equal(start.toISOString(), "2026-12-12T16:00:00.000Z");
+    assert.equal(end.toISOString(), "2026-12-13T16:00:00.000Z");
+  });
+});

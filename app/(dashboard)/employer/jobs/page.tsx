@@ -1,0 +1,42 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Plus } from "lucide-react";
+import { getCurrentUser } from "@/backend/auth/session";
+import { listEmployerJobs } from "@/backend/services/job.service";
+import { EmployerJobList } from "@/frontend/components/marketplace/EmployerJobList";
+
+export const dynamic = "force-dynamic";
+
+export default async function EmployerJobsPage() {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (user.role !== "EMPLOYER") redirect("/marketplace");
+
+  const jobs = await listEmployerJobs(user);
+
+  return (
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">My jobs</p>
+          <h1 className="mt-1.5 font-heading text-2xl font-bold tracking-[-0.02em] text-[#09090b] sm:text-[32px] sm:leading-[38px]">
+            Shift listings
+          </h1>
+          <p className="mt-1.5 text-sm text-[#6b7280] sm:text-base">
+            Manage listings, review applicants and verify attendance per shift.
+          </p>
+        </div>
+        <Link
+          href="/employer/jobs/new"
+          className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#09090b] px-5 text-sm font-semibold text-white hover:bg-[#18181b]"
+        >
+          <Plus className="h-4 w-4" />
+          Post a Shift
+        </Link>
+      </div>
+      <div className="mt-6">
+        <EmployerJobList jobs={jobs} />
+      </div>
+    </main>
+  );
+}
