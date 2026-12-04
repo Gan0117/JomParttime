@@ -47,6 +47,7 @@ describe("Telegram Bot Command & Reply Helpers", () => {
         address: null,
         hourlyRate: 13,
         totalPayment: null,
+        payUnit: "HOURLY",
         currency: "MYR",
         dressCode: "Black tee",
         reportingInstructions: null,
@@ -112,6 +113,7 @@ describe("Telegram Bot Command & Reply Helpers", () => {
         address: null,
         hourlyRate: null,
         totalPayment: 150,
+        payUnit: "DAILY",
         currency: "MYR",
         dressCode: null,
         reportingInstructions: null,
@@ -134,5 +136,53 @@ describe("Telegram Bot Command & Reply Helpers", () => {
     assert.ok(reply.includes("2026-12-11 to 2026-12-14 (4 days)"));
     assert.ok(reply.includes("10:00–22:00 MYT (daily)"));
     assert.ok(reply.includes("MYR 150/day"));
+  });
+
+  it('formats multi-day total pay as "MYR 900 total" (never /day)', () => {
+    const reply = formatTelegramCaptureReply({
+      extraction: {
+        documentType: "EXTERNAL_JOB_COMMITMENT",
+        jobTitle: "Event Crew",
+        companyName: null,
+        jobDate: "2026-12-11",
+        endDate: "2026-12-17",
+        jobDates: [
+          "2026-12-11",
+          "2026-12-12",
+          "2026-12-13",
+          "2026-12-14",
+          "2026-12-15",
+          "2026-12-16",
+          "2026-12-17",
+        ],
+        startTime: "10:00",
+        endTime: "22:00",
+        venue: "Mid Valley Megamall",
+        address: null,
+        hourlyRate: null,
+        totalPayment: 900,
+        payUnit: "TOTAL",
+        currency: "MYR",
+        dressCode: null,
+        reportingInstructions: null,
+        requiredSkills: [],
+        contactPerson: null,
+        contactInformation: null,
+        sourceLanguage: ["English"],
+        commitmentStatus: "PENDING_CONFIRMATION",
+        missingFields: [],
+        ambiguities: [],
+        confidence: 0.94,
+        requiresUserConfirmation: true,
+      },
+      originalText: "11-17 Dec 10am-10pm Mid Valley RM900 in total",
+      conflicts: [],
+      scheduleChange: null,
+      botPageUrl: "https://jom-parttime.vercel.app/bot",
+    });
+
+    assert.ok(reply.includes("7 Shifts Captured (Pending Confirmation)"));
+    assert.ok(reply.includes("MYR 900 total"));
+    assert.ok(!reply.includes("MYR 900/day"));
   });
 });

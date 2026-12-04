@@ -14,6 +14,7 @@ import { Input } from "@/frontend/components/ui/input";
 import { Textarea } from "@/frontend/components/ui/textarea";
 import { ApiClientError, apiClient } from "@/frontend/lib/api-client";
 import { expandExtractedJobDates } from "@/shared/lib/capture-dates";
+import { resolvePayDisplay } from "@/shared/lib/pay-utils";
 import type {
   ExternalJobExtractionResult,
   JobCaptureDto,
@@ -77,6 +78,17 @@ export function ExtractionPreviewCard({
         ? extraction?.jobDates
         : undefined,
   });
+
+  const detectedPay = extraction
+    ? resolvePayDisplay({
+        hourlyRate: extraction.hourlyRate,
+        totalPayment: extraction.totalPayment,
+        payUnit: extraction.payUnit,
+        currency: extraction.currency,
+        originalText,
+        shiftDays: expandedDates.length || 1,
+      })
+    : null;
 
   async function saveCapture(confirmNow: boolean) {
     setErrorMessage(null);
@@ -364,12 +376,19 @@ export function ExtractionPreviewCard({
           </div>
 
           <div>
-            <label
-              htmlFor="cap-rate"
-              className="mb-1.5 block text-sm font-medium text-[#111827]"
-            >
-              Hourly rate (MYR/hr)
-            </label>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label
+                htmlFor="cap-rate"
+                className="block text-sm font-medium text-[#111827]"
+              >
+                Hourly rate (MYR/hr)
+              </label>
+              {detectedPay && (
+                <span className="rounded-full bg-[#eef2ff] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#6d6ce8]">
+                  Detected: {detectedPay.label}
+                </span>
+              )}
+            </div>
             <Input
               id="cap-rate"
               type="number"
