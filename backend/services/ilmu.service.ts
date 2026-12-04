@@ -16,6 +16,28 @@ export type IlmuContentPart =
   | { type: "text"; text: string }
   | { type: "image_url"; image_url: { url: string } };
 
+function isIlmuMockEnabled(): boolean {
+  return process.env.ILMU_USE_MOCK?.trim().toLowerCase() === "true";
+}
+
+function logIlmuMockUsage(): void {
+  console.info(
+    "[ILMU_MOCK] ILMU_USE_MOCK=true — returning deterministic mock extraction (no API tokens used)."
+  );
+}
+
+function getTomorrowMytDate(referenceNowMyt: string): string {
+  const parsed = new Date(referenceNowMyt);
+  const base = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const tomorrow = new Date(base.getTime() + 24 * 60 * 60 * 1000);
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Kuala_Lumpur",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(tomorrow);
+}
+
 export class IlmuServiceError extends Error {
   readonly code: string;
   readonly status: number;
@@ -196,6 +218,32 @@ export async function extractComCardWithIlmu(input: {
   imageBase64?: string;
   mimeType?: string;
 }): Promise<ComCardExtractionResult> {
+  if (isIlmuMockEnabled()) {
+    logIlmuMockUsage();
+    return comCardExtractionSchema.parse({
+      documentType: "WORKER_COMCARD",
+      fullName: "Aina Sofea",
+      headline: "Bilingual Event Crew & Brand Promoter",
+      languages: ["English", "Bahasa Melayu", "Mandarin"],
+      skills: ["Event Crew", "Registration", "Promoter"],
+      heightCm: null,
+      weightKg: null,
+      experience: [
+        {
+          role: "Event Crew",
+          eventName: "KL Tech Expo",
+          description: "Registration counter and VIP ushering",
+          year: "2026",
+        },
+      ],
+      introduction:
+        "Experienced Malaysian event crew and promoter available for Klang Valley weekend shifts.",
+      portfolioReferences: [],
+      confidence: 0.95,
+      requiresUserConfirmation: true,
+    });
+  }
+
   const parts: IlmuContentPart[] = [];
 
   if (input.textContent?.trim()) {
@@ -281,6 +329,47 @@ export async function extractExternalJobWithIlmu(input: {
   mimeType?: string;
   referenceNowMyt: string;
 }): Promise<ExternalJobExtractionResult> {
+  if (isIlmuMockEnabled()) {
+    logIlmuMockUsage();
+    const text = input.originalText?.trim() ?? "";
+    const rateMatch = text.match(/RM\s*(\d+(?:\.\d{1,2})?)/i);
+    const hourlyRate = rateMatch ? Number(rateMatch[1]) : 13;
+
+    let venue = "Mid Valley Megamall";
+    if (/klcc/i.test(text)) {
+      venue = "Suria KLCC";
+    } else if (/sunway/i.test(text)) {
+      venue = "Sunway Pyramid Convention Centre";
+    } else if (/mid\s*valley/i.test(text)) {
+      venue = "Mid Valley Megamall";
+    }
+
+    return externalJobExtractionSchema.parse({
+      documentType: "EXTERNAL_JOB_COMMITMENT",
+      jobTitle: "Event Crew",
+      companyName: null,
+      jobDate: getTomorrowMytDate(input.referenceNowMyt),
+      startTime: "10:00",
+      endTime: "18:00",
+      venue,
+      address: null,
+      hourlyRate,
+      totalPayment: null,
+      currency: "MYR",
+      dressCode: "Black T-shirt",
+      reportingInstructions: "Report at main entrance 15 minutes early.",
+      requiredSkills: ["Event Crew"],
+      contactPerson: null,
+      contactInformation: null,
+      sourceLanguage: ["Manglish", "English"],
+      commitmentStatus: "PENDING_CONFIRMATION",
+      missingFields: [],
+      ambiguities: [],
+      confidence: 0.93,
+      requiresUserConfirmation: true,
+    });
+  }
+
   const parts: IlmuContentPart[] = [];
   const contextHeader = `Reference current time (Asia/Kuala_Lumpur, MYT): ${input.referenceNowMyt}`;
 
@@ -357,6 +446,52 @@ export async function detectScheduleChangeWithIlmu(input: {
   existingCommitments: ExistingCommitmentSummary[];
   referenceNowMyt: string;
 }): Promise<ScheduleChangeDetectionResult> {
+  if (isIlmuMockEnabled()) {
+    logIlmuMockUsage();
+    const msg = input.newMessage.trim();
+    const hasKeywords =
+      /(instead|change|tukar|11am|cancel|batal)/i.test(msg);
+
+    if (input.existingCommitments.length > 0 && hasKeywords) {
+      const target = input.existingCommitments[0];
+      const isCancel = /(cancel|batal)/i.test(msg);
+
+      return scheduleChangeDetectionSchema.parse({
+        changeDetected: true,
+        matchedCommitmentId: target.id,
+        changedFields: isCancel
+          ? [
+              {
+                field: "commitmentStatus",
+                oldValue: "CONFIRMED",
+                newValue: "CANCELLED",
+                evidence: msg.slice(0, 120),
+              },
+            ]
+          : [
+              {
+                field: "startTime",
+                oldValue: "10:00",
+                newValue: "11:00",
+                evidence: msg.slice(0, 120),
+              },
+            ],
+        changeType: isCancel ? "CANCELLATION" : "RESCHEDULE",
+        confidence: 0.92,
+        requiresConfirmation: true,
+      });
+    }
+
+    return scheduleChangeDetectionSchema.parse({
+      changeDetected: false,
+      matchedCommitmentId: null,
+      changedFields: [],
+      changeType: "NO_CHANGE",
+      confidence: 1,
+      requiresConfirmation: true,
+    });
+  }
+
   if (!input.newMessage.trim() || input.existingCommitments.length === 0) {
     return {
       changeDetected: false,

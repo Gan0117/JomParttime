@@ -1,8 +1,8 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-04 18:41 MYT  
-**Current Sprint / Phase:** P1-M5 (Compulsory Live Camera Attendance & PIC Verification — Merged to `main`)  
-**Build Status:** Passing (`npm test` 11/11, `npx tsc --noEmit`, `npm run lint`, `npm run build` all exited 0; `npm run dev` verified 200 OK)
+**Last updated:** 2026-12-04 20:22 MYT  
+**Current Sprint / Phase:** P1 Core Complete + `ILMU_USE_MOCK` Dev Toggle (Merged to `main`)  
+**Build Status:** Passing (`npm test` 11/11, `npx tsc --noEmit`, `npm run lint`, `npm run build` all exited 0)
 
 ## 1. Module Status Overview
 | Module | Owner | Branch | Status | Notes |
@@ -72,6 +72,15 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-04 20:22 MYT — P1 / Antigravity — Add `ILMU_USE_MOCK` Toggle for Local Dev
+- **Branch:** `feature/p1-ilmu-mock-toggle` → `main`
+- **Implemented:** Added `isIlmuMockEnabled()` (`ILMU_USE_MOCK=true`, default `false`) and deterministic Zod-validated mock handlers for `extractComCardWithIlmu`, `extractExternalJobWithIlmu` (MYT tomorrow date + light `RM(\d+)` / venue token parsing), and `detectScheduleChangeWithIlmu` (`RESCHEDULE`/`CANCELLATION`/`NO_CHANGE`) in `backend/services/ilmu.service.ts`; documented `ILMU_USE_MOCK=false` in `.env.example`.
+- **Files Created:** `None`
+- **Files Modified:** `backend/services/ilmu.service.ts`, `.env.example`, `team_log.md`.
+- **API / Schema / Env Changes:** Added optional `ILMU_USE_MOCK=false` in `.env.example`.
+- **Validation:** `npm test` (11/11 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
+- **Known Issues / Next Dependency:** Ensure `ILMU_USE_MOCK=false` (or unset) in production/demo environments.
 
 ### 2026-12-04 20:05 MYT — P1 / Antigravity — Seed Supabase Auth Demo Accounts & Update `README.md`
 - **Branch:** `main`
