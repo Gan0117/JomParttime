@@ -1,3 +1,4 @@
+import { expandExtractedJobDates } from "@/shared/lib/capture-dates";
 import type {
   ExternalJobExtractionResult,
   ScheduleChangeDetectionResult,
@@ -40,11 +41,13 @@ export function canUseTelegramInlineUrl(appUrl: string): boolean {
 
 export function formatTelegramCaptureReply({
   extraction,
+  dates: explicitDates,
   conflicts,
   scheduleChange,
   botPageUrl,
 }: {
   extraction: ExternalJobExtractionResult | null;
+  dates?: string[];
   conflicts: ScheduleConflictItem[];
   scheduleChange: ScheduleChangeDetectionResult | null;
   botPageUrl: string;
@@ -60,7 +63,10 @@ export function formatTelegramCaptureReply({
     return lines.join("\n\n");
   }
 
-  const timeRange =
+  const dates = explicitDates ?? expandExtractedJobDates(extraction);
+  const isMultiDay = dates.length > 1;
+
+  const baseTimeRange =
     extraction.startTime && extraction.endTime
       ? `${extraction.startTime}–${extraction.endTime} MYT`
       : extraction.startTime ?? "Not detected";
@@ -69,23 +75,43 @@ export function formatTelegramCaptureReply({
     extraction.hourlyRate !== null
       ? `${extraction.currency} ${extraction.hourlyRate}/hr`
       : extraction.totalPayment !== null
-        ? `${extraction.currency} ${extraction.totalPayment} total`
+        ? `${extraction.currency} ${extraction.totalPayment}${isMultiDay ? "/day" : " total"}`
         : "Not detected";
 
-  const lines = [
-    "📋 Shift Captured (Pending Confirmation)",
-    `• Role: ${extraction.jobTitle ?? "Not detected"}`,
-    `• Date: ${extraction.jobDate ?? "Not detected"}`,
-    `• Time: ${timeRange}`,
-    `• Venue: ${extraction.venue ?? "Not detected"}`,
-    `• Pay: ${payLine}`,
-  ];
+  const lines = isMultiDay
+    ? [
+        `💼 ${dates.length} Shifts Captured (Pending Confirmation)`,
+        `• Role: ${extraction.jobTitle ?? "Not detected"}`,
+        `• Dates: ${dates[0]} to ${dates[dates.length - 1]} (${dates.length} days)`,
+        `• Time: ${baseTimeRange}${extraction.startTime && extraction.endTime ? " (daily)" : ""}`,
+        `• Venue: ${extraction.venue ?? "Not detected"}`,
+        `• Pay: ${payLine}`,
+      ]
+    : [
+        "📋 Shift Captured (Pending Confirmation)",
+        `• Role: ${extraction.jobTitle ?? "Not detected"}`,
+        `• Date: ${dates[0] ?? extraction.jobDate ?? "Not detected"}`,
+        `• Time: ${baseTimeRange}`,
+        `• Venue: ${extraction.venue ?? "Not detected"}`,
+        `• Pay: ${payLine}`,
+      ];
 
   if (conflicts.length > 0) {
-    const first = conflicts[0];
-    lines.push(
-      `⚠️ Conflict Warning: Overlaps with "${first.title}" (${first.source}).`
-    );
+    if (isMultiDay) {
+      const conflictDays = conflicts
+        .map((c) => {
+          const day = c.startAt.slice(0, 10);
+          return `${day} (${c.title})`;
+        })
+        .slice(0, 4)
+        .join(", ");
+      lines.push(`⚠️ Conflict Warning: Overlaps on ${conflictDays}.`);
+    } else {
+      const first = conflicts[0];
+      lines.push(
+        `⚠️ Conflict Warning: Overlaps with "${first.title}" (${first.source}).`
+      );
+    }
   }
 
   if (scheduleChange?.changeDetected) {

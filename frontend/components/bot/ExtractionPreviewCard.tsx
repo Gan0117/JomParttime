@@ -13,6 +13,7 @@ import { Button } from "@/frontend/components/ui/button";
 import { Input } from "@/frontend/components/ui/input";
 import { Textarea } from "@/frontend/components/ui/textarea";
 import { ApiClientError, apiClient } from "@/frontend/lib/api-client";
+import { expandExtractedJobDates } from "@/shared/lib/capture-dates";
 import type {
   ExternalJobExtractionResult,
   JobCaptureDto,
@@ -25,7 +26,10 @@ interface ExtractionPreviewCardProps {
   originalText: string;
   extraction: ExternalJobExtractionResult | null;
   initialConflicts: ScheduleConflictItem[];
-  onSaved: (capture: JobCaptureDto, conflicts: ScheduleConflictItem[]) => void;
+  onSaved: (
+    captures: JobCaptureDto[],
+    conflicts: ScheduleConflictItem[]
+  ) => void;
   onDiscard: () => void;
 }
 
@@ -37,10 +41,17 @@ export function ExtractionPreviewCard({
   onSaved,
   onDiscard,
 }: ExtractionPreviewCardProps) {
+  const initialEndDate =
+    extraction?.endDate ??
+    (extraction?.jobDates && extraction.jobDates.length > 1
+      ? extraction.jobDates[extraction.jobDates.length - 1]
+      : "");
+
   const [jobTitle, setJobTitle] = useState(extraction?.jobTitle ?? "");
   const [companyName, setCompanyName] = useState(extraction?.companyName ?? "");
   const [venue, setVenue] = useState(extraction?.venue ?? "");
   const [jobDate, setJobDate] = useState(extraction?.jobDate ?? "");
+  const [endDate, setEndDate] = useState(initialEndDate ?? "");
   const [startTime, setStartTime] = useState(extraction?.startTime ?? "");
   const [endTime, setEndTime] = useState(extraction?.endTime ?? "");
   const [hourlyRate, setHourlyRate] = useState(
@@ -56,6 +67,16 @@ export function ExtractionPreviewCard({
     useState<ScheduleConflictItem[]>(initialConflicts);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const expandedDates = expandExtractedJobDates({
+    jobDate: jobDate.trim() || null,
+    endDate: endDate.trim() || null,
+    jobDates:
+      jobDate === (extraction?.jobDate ?? "") &&
+      endDate === (initialEndDate ?? "")
+        ? extraction?.jobDates
+        : undefined,
+  });
 
   async function saveCapture(confirmNow: boolean) {
     setErrorMessage(null);
@@ -83,6 +104,8 @@ export function ExtractionPreviewCard({
         companyName: companyName.trim() || null,
         venue: venue.trim() || null,
         jobDate: jobDate.trim() || null,
+        endDate: endDate.trim() || null,
+        ...(expandedDates.length > 1 ? { jobDates: expandedDates } : {}),
         startTime: startTime.trim() || null,
         endTime: endTime.trim() || null,
         hourlyRate: parsedRate,
@@ -90,39 +113,48 @@ export function ExtractionPreviewCard({
         reportingInstructions: reportingInstructions.trim() || null,
       };
 
-      const { capture } = await apiClient<{ capture: JobCaptureDto }>(
-        "/api/captures",
-        {
-          method: "POST",
-          body: JSON.stringify(payload),
-        }
-      );
+      const { capture, captures } = await apiClient<{
+        capture: JobCaptureDto;
+        captures?: JobCaptureDto[];
+      }>("/api/captures", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+
+      const createdList = captures && captures.length > 0 ? captures : [capture];
 
       if (!confirmNow) {
-        onSaved(capture, []);
+        onSaved(createdList, []);
         return;
       }
 
-      const confirmed = await apiClient<{
-        capture: JobCaptureDto;
-        conflicts: ScheduleConflictItem[];
-      }>(`/api/captures/${capture.id}/confirm`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          jobTitle: payload.jobTitle,
-          companyName: payload.companyName,
-          venue: payload.venue,
-          jobDate: payload.jobDate,
-          startTime: payload.startTime,
-          endTime: payload.endTime,
-          hourlyRate: payload.hourlyRate,
-          dressCode: payload.dressCode,
-          reportingInstructions: payload.reportingInstructions,
-        }),
-      });
+      const confirmedList: JobCaptureDto[] = [];
+      const allConflicts: ScheduleConflictItem[] = [];
 
-      setConflicts(confirmed.conflicts);
-      onSaved(confirmed.capture, confirmed.conflicts);
+      for (const item of createdList) {
+        const confirmed = await apiClient<{
+          capture: JobCaptureDto;
+          conflicts: ScheduleConflictItem[];
+        }>(`/api/captures/${item.id}/confirm`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            jobTitle: payload.jobTitle,
+            companyName: payload.companyName,
+            venue: payload.venue,
+            startTime: payload.startTime,
+            endTime: payload.endTime,
+            hourlyRate: payload.hourlyRate,
+            dressCode: payload.dressCode,
+            reportingInstructions: payload.reportingInstructions,
+          }),
+        });
+
+        confirmedList.push(confirmed.capture);
+        allConflicts.push(...confirmed.conflicts);
+      }
+
+      setConflicts(allConflicts);
+      onSaved(confirmedList, allConflicts);
     } catch (error) {
       if (error instanceof ApiClientError) {
         setErrorMessage(error.message);
@@ -241,7 +273,7 @@ export function ExtractionPreviewCard({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label
               htmlFor="cap-date"
@@ -254,6 +286,29 @@ export function ExtractionPreviewCard({
               type="date"
               value={jobDate}
               onChange={(e) => setJobDate(e.target.value)}
+              className="h-11 rounded-xl border-[#e5e7eb] text-sm tabular-nums"
+            />
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label
+                htmlFor="cap-end-date"
+                className="block text-sm font-medium text-[#111827]"
+              >
+                End date (optional)
+              </label>
+              {expandedDates.length > 1 && (
+                <span className="rounded-full bg-[#eef2ff] px-2 py-0.5 text-[11px] font-semibold text-[#6d6ce8]">
+                  {expandedDates.length} shift days
+                </span>
+              )}
+            </div>
+            <Input
+              id="cap-end-date"
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
               className="h-11 rounded-xl border-[#e5e7eb] text-sm tabular-nums"
             />
           </div>

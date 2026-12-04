@@ -294,15 +294,19 @@ Your task is to convert informal Malaysian part-time work conversations (WhatsAp
 IMPORTANT:
 - Understand English, Bahasa Melayu, Manglish, Chinese, and mixed code-switching (e.g. "esok 10am-6pm Mid Valley confirm ah, RM13/hr, black tee").
 - Resolve relative dates ("esok", "tmr", "today", "this Sat", "星期六") strictly using the provided reference timestamp in Asia/Kuala_Lumpur (UTC+8).
+- If a shift spans multiple days (e.g. "11-14 Dec", "Fri-Sun", "12 & 14 Dec"), set jobDate to the first day, endDate to the last day, and list every shift date in jobDates.
 - Distinguish job invitations/offers from confirmed shifts; always output commitmentStatus as "PENDING_CONFIRMATION" because the worker must confirm.
 - NEVER invent missing pay, dates, times, or venues — preserve missing or unclear fields as null (and list them in missingFields or ambiguities).
 - Preserve Malaysian Ringgit as "MYR" and distinguish hourlyRate from totalPayment.
+- If pay is stated per day (e.g. "RM150/day"), record 150 in totalPayment (per-day shift pay) and keep hourlyRate null unless an hourly rate is explicitly stated.
 - Return ONLY valid JSON matching the exact schema:
 {
   "documentType": "EXTERNAL_JOB_COMMITMENT",
   "jobTitle": string | null,
   "companyName": string | null,
   "jobDate": "YYYY-MM-DD" | null,
+  "endDate": "YYYY-MM-DD" | null,
+  "jobDates": ["YYYY-MM-DD"],
   "startTime": "HH:mm" | null,
   "endTime": "HH:mm" | null,
   "venue": string | null,
@@ -332,29 +336,77 @@ export async function extractExternalJobWithIlmu(input: {
   if (isIlmuMockEnabled()) {
     logIlmuMockUsage();
     const text = input.originalText?.trim() ?? "";
-    const rateMatch = text.match(/RM\s*(\d+(?:\.\d{1,2})?)/i);
-    const hourlyRate = rateMatch ? Number(rateMatch[1]) : 13;
+    const dayRateMatch = text.match(/RM\s*(\d+(?:\.\d{1,2})?)\s*\/\s*day/i);
+    const hrRateMatch = text.match(/RM\s*(\d+(?:\.\d{1,2})?)/i);
+    const totalPayment = dayRateMatch ? Number(dayRateMatch[1]) : null;
+    const hourlyRate = dayRateMatch
+      ? null
+      : hrRateMatch
+        ? Number(hrRateMatch[1])
+        : 13;
 
     let venue = "Mid Valley Megamall";
     if (/klcc/i.test(text)) {
       venue = "Suria KLCC";
     } else if (/sunway/i.test(text)) {
       venue = "Sunway Pyramid Convention Centre";
+    } else if (/sks/i.test(text)) {
+      venue = "SKS City Mall";
     } else if (/mid\s*valley/i.test(text)) {
       venue = "Mid Valley Megamall";
+    }
+
+    const monthMap: Record<string, string> = {
+      jan: "01",
+      feb: "02",
+      mar: "03",
+      apr: "04",
+      may: "05",
+      jun: "06",
+      jul: "07",
+      aug: "08",
+      sep: "09",
+      oct: "10",
+      nov: "11",
+      dec: "12",
+    };
+    const rangeMatch = text.match(
+      /\b(\d{1,2})\s*[-–]\s*(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/i
+    );
+    const refYear = input.referenceNowMyt.slice(0, 4) || "2026";
+    let jobDate = getTomorrowMytDate(input.referenceNowMyt);
+    let endDate: string | null = null;
+    let jobDates: string[] = [];
+
+    if (rangeMatch) {
+      const mm = monthMap[rangeMatch[3].toLowerCase()];
+      const d1 = rangeMatch[1].padStart(2, "0");
+      const d2 = rangeMatch[2].padStart(2, "0");
+      jobDate = `${refYear}-${mm}-${d1}`;
+      endDate = `${refYear}-${mm}-${d2}`;
+      const startNum = Number(rangeMatch[1]);
+      const endNum = Number(rangeMatch[2]);
+      if (endNum >= startNum && endNum - startNum < 14) {
+        jobDates = Array.from(
+          { length: endNum - startNum + 1 },
+          (_, idx) => `${refYear}-${mm}-${String(startNum + idx).padStart(2, "0")}`
+        );
+      }
     }
 
     return externalJobExtractionSchema.parse({
       documentType: "EXTERNAL_JOB_COMMITMENT",
       jobTitle: "Event Crew",
       companyName: null,
-      jobDate: getTomorrowMytDate(input.referenceNowMyt),
+      jobDate,
+      endDate,
+      jobDates,
       startTime: "10:00",
-      endTime: "18:00",
+      endTime: rangeMatch ? "22:00" : "18:00",
       venue,
       address: null,
       hourlyRate,
-      totalPayment: null,
+      totalPayment,
       currency: "MYR",
       dressCode: "Black T-shirt",
       reportingInstructions: "Report at main entrance 15 minutes early.",
