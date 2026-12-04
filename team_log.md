@@ -1,8 +1,8 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-04 21:02 MYT  
-**Current Sprint / Phase:** P1 UI Polish — Global Sonner `<Toaster />` (`Merged to main`)  
-**Build Status:** Passing (`npm test` 14/14, `npx tsc --noEmit`, `npm run lint`, `npm run build` all exited 0)
+**Last updated:** 2026-12-04 21:25 MYT  
+**Current Sprint / Phase:** Temporary `/` Redirect for Live Vercel Testing (`main`)  
+**Build Status:** Passing (`npx tsc --noEmit`, `npm run lint`, `npm run build` all exited 0)
 
 ## 1. Module Status Overview
 | Module | Owner | Branch | Status | Notes |
@@ -75,6 +75,15 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-04 21:25 MYT — P1 / Antigravity — Temporary `/` Redirect Until P2 Landing Page Merges
+- **Branch:** `main`
+- **Implemented:** Updated `app/page.tsx` (`force-dynamic`) to temporarily redirect unauthenticated/employer visitors to `/login` and authenticated workers to `/calendar` until P2 merges `feature/p2-layout` (safe for P2 to overwrite).
+- **Files Created:** `None`
+- **Files Modified:** `app/page.tsx`, `team_log.md`.
+- **API / Schema / Env Changes:** `None`
+- **Validation:** `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
+- **Known Issues / Next Dependency:** P2 should overwrite `app/page.tsx` when merging the Landing Page.
 
 ### 2026-12-04 21:02 MYT — P1 / Antigravity — Mount Global Sonner `<Toaster />` & Fix HSL Tokens
 - **Branch:** `fix/mount-toaster` → `main`
