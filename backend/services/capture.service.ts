@@ -1,0 +1,630 @@
+import "server-only";
+import { Prisma } from "@prisma/client";
+import { AuthError } from "@/backend/auth/session";
+import { prisma } from "@/backend/db/prisma";
+import {
+  detectScheduleChangeWithIlmu,
+  extractExternalJobWithIlmu,
+  IlmuServiceError,
+} from "@/backend/services/ilmu.service";
+import { MALAYSIA_TIMEZONE } from "@/shared/constants";
+import {
+  buildMytDateTime,
+  type CreateCaptureInput,
+  type EditableCaptureFields,
+  type ExistingCommitmentSummary,
+  type ExternalJobExtractionResult,
+  type JobCaptureDto,
+  type ScheduleChangeDetectionResult,
+  type ScheduleConflictItem,
+} from "@/shared/validations/capture";
+
+export function getMytReferenceTimestamp(date = new Date()): string {
+  const formatted = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: MALAYSIA_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).format(date);
+
+  return `${formatted.replace(" ", "T")}+08:00`;
+}
+
+async function getWorkerProfileIdOrThrow(userId: string): Promise<string> {
+  const worker = await prisma.workerProfile.findUnique({
+    where: { userId },
+    select: { id: true },
+  });
+
+  if (!worker) {
+    throw new AuthError("FORBIDDEN", "Worker profile not found.", 403);
+  }
+
+  return worker.id;
+}
+
+function toJobCaptureDto(record: {
+  id: string;
+  workerId: string;
+  source: "WHATSAPP" | "TELEGRAM" | "OTHER";
+  originalText: string | null;
+  sourceImageUrl: string | null;
+  extractedData: Prisma.JsonValue;
+  commitmentStatus:
+    | "PENDING_CONFIRMATION"
+    | "CONFIRMED"
+    | "CONFLICTED"
+    | "CANCELLED"
+    | "COMPLETED";
+  matchedApplicationId: string | null;
+  jobTitle: string | null;
+  companyName: string | null;
+  venue: string | null;
+  startAt: Date | null;
+  endAt: Date | null;
+  hourlyRate: Prisma.Decimal | null;
+  dressCode: string | null;
+  reportingInstructions: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}): JobCaptureDto {
+  return {
+    id: record.id,
+    workerId: record.workerId,
+    source: record.source,
+    originalText: record.originalText,
+    sourceImageUrl: record.sourceImageUrl,
+    extractedData:
+      (record.extractedData as Record<string, unknown> | null) ?? {},
+    commitmentStatus: record.commitmentStatus,
+    matchedApplicationId: record.matchedApplicationId,
+    jobTitle: record.jobTitle,
+    companyName: record.companyName,
+    venue: record.venue,
+    startAt: record.startAt ? record.startAt.toISOString() : null,
+    endAt: record.endAt ? record.endAt.toISOString() : null,
+    hourlyRate: record.hourlyRate ? Number(record.hourlyRate) : null,
+    dressCode: record.dressCode,
+    reportingInstructions: record.reportingInstructions,
+    createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+
+function resolveStartEndFromFields(fields: EditableCaptureFields): {
+  startAt: Date | null;
+  endAt: Date | null;
+} {
+  if (!fields.jobDate || !fields.startTime || !fields.endTime) {
+    return { startAt: null, endAt: null };
+  }
+
+  const startAt = buildMytDateTime(fields.jobDate, fields.startTime);
+  const endAt = buildMytDateTime(fields.jobDate, fields.endTime);
+
+  if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime())) {
+    throw new AuthError("VALIDATION_ERROR", "Invalid shift date or time.", 400);
+  }
+
+  if (endAt <= startAt) {
+    throw new AuthError(
+      "VALIDATION_ERROR",
+      "End time must be after start time.",
+      400
+    );
+  }
+
+  return { startAt, endAt };
+}
+
+export async function detectCaptureConflicts(
+  workerId: string,
+  startAt: Date,
+  endAt: Date,
+  excludeCaptureId?: string
+): Promise<ScheduleConflictItem[]> {
+  const [acceptedApps, confirmedCaptures] = await Promise.all([
+    prisma.application.findMany({
+      where: {
+        workerId,
+        status: "ACCEPTED",
+        job: {
+          startAt: { lt: endAt },
+          endAt: { gt: startAt },
+        },
+      },
+      include: {
+        job: {
+          select: {
+            id: true,
+            title: true,
+            venue: true,
+            startAt: true,
+            endAt: true,
+          },
+        },
+      },
+    }),
+    prisma.jobCapture.findMany({
+      where: {
+        workerId,
+        commitmentStatus: "CONFIRMED",
+        ...(excludeCaptureId ? { id: { not: excludeCaptureId } } : {}),
+        startAt: { not: null, lt: endAt },
+        endAt: { not: null, gt: startAt },
+      },
+      select: {
+        id: true,
+        jobTitle: true,
+        venue: true,
+        startAt: true,
+        endAt: true,
+        commitmentStatus: true,
+      },
+    }),
+  ]);
+
+  const conflicts: ScheduleConflictItem[] = [];
+
+  for (const app of acceptedApps) {
+    conflicts.push({
+      id: app.id,
+      source: "MARKETPLACE",
+      title: app.job.title,
+      venue: app.job.venue,
+      startAt: app.job.startAt.toISOString(),
+      endAt: app.job.endAt.toISOString(),
+      status: app.status,
+    });
+  }
+
+  for (const cap of confirmedCaptures) {
+    if (cap.startAt && cap.endAt) {
+      conflicts.push({
+        id: cap.id,
+        source: "EXTERNAL_CHAT",
+        title: cap.jobTitle ?? "External Shift",
+        venue: cap.venue,
+        startAt: cap.startAt.toISOString(),
+        endAt: cap.endAt.toISOString(),
+        status: cap.commitmentStatus,
+      });
+    }
+  }
+
+  return conflicts;
+}
+
+async function getConfirmedCommitmentSummaries(
+  workerId: string
+): Promise<ExistingCommitmentSummary[]> {
+  const captures = await prisma.jobCapture.findMany({
+    where: {
+      workerId,
+      commitmentStatus: "CONFIRMED",
+    },
+    orderBy: { startAt: "asc" },
+    take: 25,
+  });
+
+  return captures.map((cap) => ({
+    id: cap.id,
+    title: cap.jobTitle,
+    companyName: cap.companyName,
+    venue: cap.venue,
+    startAt: cap.startAt ? cap.startAt.toISOString() : null,
+    endAt: cap.endAt ? cap.endAt.toISOString() : null,
+    hourlyRate: cap.hourlyRate ? Number(cap.hourlyRate) : null,
+    dressCode: cap.dressCode,
+    reportingInstructions: cap.reportingInstructions,
+  }));
+}
+
+export async function listWorkerCaptures(
+  userId: string
+): Promise<JobCaptureDto[]> {
+  const workerId = await getWorkerProfileIdOrThrow(userId);
+  const captures = await prisma.jobCapture.findMany({
+    where: { workerId },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return captures.map(toJobCaptureDto);
+}
+
+export async function getWorkerCapture(
+  userId: string,
+  captureId: string
+): Promise<JobCaptureDto> {
+  const workerId = await getWorkerProfileIdOrThrow(userId);
+  const capture = await prisma.jobCapture.findUnique({
+    where: { id: captureId },
+  });
+
+  if (!capture) {
+    throw new AuthError("NOT_FOUND", "Job capture not found.", 404);
+  }
+  if (capture.workerId !== workerId) {
+    throw new AuthError("FORBIDDEN", "You do not own this job capture.", 403);
+  }
+
+  return toJobCaptureDto(capture);
+}
+
+export async function createCapture(
+  userId: string,
+  input: CreateCaptureInput
+): Promise<JobCaptureDto> {
+  const workerId = await getWorkerProfileIdOrThrow(userId);
+  const { startAt, endAt } = resolveStartEndFromFields(input);
+
+  const created = await prisma.jobCapture.create({
+    data: {
+      workerId,
+      source: input.source,
+      originalText: input.originalText ?? null,
+      extractedData: {},
+      commitmentStatus: "PENDING_CONFIRMATION",
+      jobTitle: input.jobTitle ?? null,
+      companyName: input.companyName ?? null,
+      venue: input.venue ?? null,
+      startAt,
+      endAt,
+      hourlyRate:
+        input.hourlyRate !== undefined && input.hourlyRate !== null
+          ? new Prisma.Decimal(input.hourlyRate)
+          : null,
+      dressCode: input.dressCode ?? null,
+      reportingInstructions: input.reportingInstructions ?? null,
+    },
+  });
+
+  return toJobCaptureDto(created);
+}
+
+export async function runCaptureExtraction(
+  userId: string,
+  captureId: string
+): Promise<{
+  capture: JobCaptureDto;
+  extraction: ExternalJobExtractionResult;
+  scheduleChange: ScheduleChangeDetectionResult;
+  conflicts: ScheduleConflictItem[];
+}> {
+  const workerId = await getWorkerProfileIdOrThrow(userId);
+  const existing = await prisma.jobCapture.findUnique({
+    where: { id: captureId },
+  });
+
+  if (!existing) {
+    throw new AuthError("NOT_FOUND", "Job capture not found.", 404);
+  }
+  if (existing.workerId !== workerId) {
+    throw new AuthError("FORBIDDEN", "You do not own this job capture.", 403);
+  }
+
+  const referenceNowMyt = getMytReferenceTimestamp();
+  const extraction = await extractExternalJobWithIlmu({
+    originalText: existing.originalText ?? undefined,
+    referenceNowMyt,
+  });
+
+  const confirmedSummaries = await getConfirmedCommitmentSummaries(workerId);
+  const scheduleChange = existing.originalText
+    ? await detectScheduleChangeWithIlmu({
+        newMessage: existing.originalText,
+        existingCommitments: confirmedSummaries,
+        referenceNowMyt,
+      }).catch(() => ({
+        changeDetected: false,
+        matchedCommitmentId: null,
+        changedFields: [],
+        changeType: "NO_CHANGE" as const,
+        confidence: 0,
+        requiresConfirmation: true,
+      }))
+    : {
+        changeDetected: false,
+        matchedCommitmentId: null,
+        changedFields: [],
+        changeType: "NO_CHANGE" as const,
+        confidence: 0,
+        requiresConfirmation: true,
+      };
+
+  const { startAt, endAt } =
+    extraction.jobDate && extraction.startTime && extraction.endTime
+      ? resolveStartEndFromFields({
+          jobDate: extraction.jobDate,
+          startTime: extraction.startTime,
+          endTime: extraction.endTime,
+        })
+      : { startAt: null, endAt: null };
+
+  const conflicts =
+    startAt && endAt
+      ? await detectCaptureConflicts(workerId, startAt, endAt, existing.id)
+      : [];
+
+  const updated = await prisma.jobCapture.update({
+    where: { id: existing.id },
+    data: {
+      extractedData: extraction as unknown as Prisma.InputJsonValue,
+      jobTitle: extraction.jobTitle,
+      companyName: extraction.companyName,
+      venue: extraction.venue,
+      startAt,
+      endAt,
+      hourlyRate:
+        extraction.hourlyRate !== null
+          ? new Prisma.Decimal(extraction.hourlyRate)
+          : null,
+      dressCode: extraction.dressCode,
+      reportingInstructions: extraction.reportingInstructions,
+      // Always remain PENDING_CONFIRMATION until explicit worker confirmation
+      commitmentStatus: "PENDING_CONFIRMATION",
+    },
+  });
+
+  return {
+    capture: toJobCaptureDto(updated),
+    extraction,
+    scheduleChange,
+    conflicts,
+  };
+}
+
+export async function extractDirectJobPreview(
+  userId: string,
+  payload: {
+    originalText?: string | null;
+    imageBase64?: string;
+    mimeType?: string;
+  }
+): Promise<{
+  extraction: ExternalJobExtractionResult;
+  scheduleChange: ScheduleChangeDetectionResult;
+  conflicts: ScheduleConflictItem[];
+}> {
+  const workerId = await getWorkerProfileIdOrThrow(userId);
+  const referenceNowMyt = getMytReferenceTimestamp();
+
+  const extraction = await extractExternalJobWithIlmu({
+    originalText: payload.originalText ?? undefined,
+    imageBase64: payload.imageBase64,
+    mimeType: payload.mimeType,
+    referenceNowMyt,
+  });
+
+  const confirmedSummaries = await getConfirmedCommitmentSummaries(workerId);
+  const scheduleChange = payload.originalText?.trim()
+    ? await detectScheduleChangeWithIlmu({
+        newMessage: payload.originalText.trim(),
+        existingCommitments: confirmedSummaries,
+        referenceNowMyt,
+      }).catch(() => ({
+        changeDetected: false,
+        matchedCommitmentId: null,
+        changedFields: [],
+        changeType: "NO_CHANGE" as const,
+        confidence: 0,
+        requiresConfirmation: true,
+      }))
+    : {
+        changeDetected: false,
+        matchedCommitmentId: null,
+        changedFields: [],
+        changeType: "NO_CHANGE" as const,
+        confidence: 0,
+        requiresConfirmation: true,
+      };
+
+  let conflicts: ScheduleConflictItem[] = [];
+  if (extraction.jobDate && extraction.startTime && extraction.endTime) {
+    const startAt = buildMytDateTime(extraction.jobDate, extraction.startTime);
+    const endAt = buildMytDateTime(extraction.jobDate, extraction.endTime);
+    if (endAt > startAt) {
+      conflicts = await detectCaptureConflicts(workerId, startAt, endAt);
+    }
+  }
+
+  return { extraction, scheduleChange, conflicts };
+}
+
+export async function detectDirectScheduleChange(
+  userId: string,
+  newMessage: string
+): Promise<ScheduleChangeDetectionResult> {
+  const workerId = await getWorkerProfileIdOrThrow(userId);
+  const confirmedSummaries = await getConfirmedCommitmentSummaries(workerId);
+  return detectScheduleChangeWithIlmu({
+    newMessage,
+    existingCommitments: confirmedSummaries,
+    referenceNowMyt: getMytReferenceTimestamp(),
+  });
+}
+
+export async function updateCapture(
+  userId: string,
+  captureId: string,
+  input: EditableCaptureFields
+): Promise<JobCaptureDto> {
+  const workerId = await getWorkerProfileIdOrThrow(userId);
+  const existing = await prisma.jobCapture.findUnique({
+    where: { id: captureId },
+  });
+
+  if (!existing) {
+    throw new AuthError("NOT_FOUND", "Job capture not found.", 404);
+  }
+  if (existing.workerId !== workerId) {
+    throw new AuthError("FORBIDDEN", "You do not own this job capture.", 403);
+  }
+
+  const { startAt, endAt } =
+    input.jobDate && input.startTime && input.endTime
+      ? resolveStartEndFromFields(input)
+      : { startAt: existing.startAt, endAt: existing.endAt };
+
+  const updated = await prisma.jobCapture.update({
+    where: { id: captureId },
+    data: {
+      ...(input.jobTitle !== undefined ? { jobTitle: input.jobTitle } : {}),
+      ...(input.companyName !== undefined
+        ? { companyName: input.companyName }
+        : {}),
+      ...(input.venue !== undefined ? { venue: input.venue } : {}),
+      startAt,
+      endAt,
+      ...(input.hourlyRate !== undefined
+        ? {
+            hourlyRate:
+              input.hourlyRate !== null
+                ? new Prisma.Decimal(input.hourlyRate)
+                : null,
+          }
+        : {}),
+      ...(input.dressCode !== undefined ? { dressCode: input.dressCode } : {}),
+      ...(input.reportingInstructions !== undefined
+        ? { reportingInstructions: input.reportingInstructions }
+        : {}),
+    },
+  });
+
+  return toJobCaptureDto(updated);
+}
+
+export async function confirmCapture(
+  userId: string,
+  captureId: string,
+  editedFields?: EditableCaptureFields
+): Promise<{
+  capture: JobCaptureDto;
+  conflicts: ScheduleConflictItem[];
+}> {
+  const workerId = await getWorkerProfileIdOrThrow(userId);
+  const existing = await prisma.jobCapture.findUnique({
+    where: { id: captureId },
+  });
+
+  if (!existing) {
+    throw new AuthError("NOT_FOUND", "Job capture not found.", 404);
+  }
+  if (existing.workerId !== workerId) {
+    throw new AuthError("FORBIDDEN", "You do not own this job capture.", 403);
+  }
+
+  const resolvedTimes =
+    editedFields?.jobDate && editedFields?.startTime && editedFields?.endTime
+      ? resolveStartEndFromFields(editedFields)
+      : { startAt: existing.startAt, endAt: existing.endAt };
+
+  if (!resolvedTimes.startAt || !resolvedTimes.endAt) {
+    throw new AuthError(
+      "VALIDATION_ERROR",
+      "Please enter date, start time, and end time before confirming to your calendar.",
+      400
+    );
+  }
+
+  if (resolvedTimes.endAt <= resolvedTimes.startAt) {
+    throw new AuthError(
+      "VALIDATION_ERROR",
+      "End time must be after start time.",
+      400
+    );
+  }
+
+  const conflicts = await detectCaptureConflicts(
+    workerId,
+    resolvedTimes.startAt,
+    resolvedTimes.endAt,
+    captureId
+  );
+
+  const nextStatus = conflicts.length > 0 ? "CONFLICTED" : "CONFIRMED";
+
+  const updated = await prisma.jobCapture.update({
+    where: { id: captureId },
+    data: {
+      ...(editedFields?.jobTitle !== undefined
+        ? { jobTitle: editedFields.jobTitle }
+        : {}),
+      ...(editedFields?.companyName !== undefined
+        ? { companyName: editedFields.companyName }
+        : {}),
+      ...(editedFields?.venue !== undefined
+        ? { venue: editedFields.venue }
+        : {}),
+      startAt: resolvedTimes.startAt,
+      endAt: resolvedTimes.endAt,
+      ...(editedFields?.hourlyRate !== undefined
+        ? {
+            hourlyRate:
+              editedFields.hourlyRate !== null
+                ? new Prisma.Decimal(editedFields.hourlyRate)
+                : null,
+          }
+        : {}),
+      ...(editedFields?.dressCode !== undefined
+        ? { dressCode: editedFields.dressCode }
+        : {}),
+      ...(editedFields?.reportingInstructions !== undefined
+        ? { reportingInstructions: editedFields.reportingInstructions }
+        : {}),
+      commitmentStatus: nextStatus,
+    },
+  });
+
+  return {
+    capture: toJobCaptureDto(updated),
+    conflicts,
+  };
+}
+
+export async function cancelCapture(
+  userId: string,
+  captureId: string
+): Promise<JobCaptureDto> {
+  const workerId = await getWorkerProfileIdOrThrow(userId);
+  const existing = await prisma.jobCapture.findUnique({
+    where: { id: captureId },
+  });
+
+  if (!existing) {
+    throw new AuthError("NOT_FOUND", "Job capture not found.", 404);
+  }
+  if (existing.workerId !== workerId) {
+    throw new AuthError("FORBIDDEN", "You do not own this job capture.", 403);
+  }
+
+  const updated = await prisma.jobCapture.update({
+    where: { id: captureId },
+    data: { commitmentStatus: "CANCELLED" },
+  });
+
+  return toJobCaptureDto(updated);
+}
+
+export async function applyScheduleChange(
+  userId: string,
+  targetCaptureId: string,
+  updates: EditableCaptureFields,
+  cancelCommitment = false
+): Promise<{
+  capture: JobCaptureDto;
+  conflicts: ScheduleConflictItem[];
+}> {
+  if (cancelCommitment) {
+    const cancelled = await cancelCapture(userId, targetCaptureId);
+    return { capture: cancelled, conflicts: [] };
+  }
+
+  return confirmCapture(userId, targetCaptureId, updates);
+}
+
+export { IlmuServiceError };

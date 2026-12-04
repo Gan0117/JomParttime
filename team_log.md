@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-04 18:04 MYT  
-**Current Sprint / Phase:** P1-M2 (ILMU AI Gateway & ComCard Profile Parsing)  
+**Last updated:** 2026-12-04 18:09 MYT  
+**Current Sprint / Phase:** P1-M3 (JomParttime Bot — External Capture & Schedule Change Detection)  
 **Build Status:** Passing (`npx tsc --noEmit`, `npm run lint`, `npm run build` all exited 0)
 
 ## 1. Module Status Overview
@@ -9,8 +9,8 @@
 | :--- | :--- | :--- | :--- | :--- |
 | Phase 0: Foundation & Environment Setup | P1 / Antigravity | `main` (merged from `feature/p0-foundation`) | Merged to `main` | Next.js 16.5.0, Prisma 6.19.3, shadcn/ui, DESIGN.md tokens, core backend/frontend/shared utilities; ready for P1/P2 branching |
 | P1-M1: Auth & Onboarding | P1 / Antigravity | `main` (merged from `feature/p1-auth-profile`) | Merged to `main` | Zod schemas, `auth.service.ts`, `/api/auth/{register,login,logout,session}`, `/login` & `/register` UI + initial Supabase Prisma migration & seed |
-| P1-M2: ILMU AI & ComCard | P1 / Antigravity | `feature/p1-comcard` | Completed | `ilmu.service.ts` (15s timeout + Zod), `comcard.service.ts`, `storage.ts`, `/api/profile/worker*`, `/api/ai/comcard`, `/profile` UI |
-| P1-M3: JomParttime Bot | P1 | `feature/p1-bot-capture` | Pending | Depends on `ilmu.service.ts` |
+| P1-M2: ILMU AI & ComCard | P1 / Antigravity | `main` (merged from `feature/p1-comcard`) | Merged to `main` | `ilmu.service.ts` (15s timeout + Zod), `comcard.service.ts`, `storage.ts`, `/api/profile/worker*`, `/api/ai/comcard`, `/profile` UI |
+| P1-M3: JomParttime Bot | P1 / Antigravity | `feature/p1-bot-capture` | Completed | `capture.service.ts`, `/api/captures/*`, `/api/ai/{job-extraction,change-detection}`, `/bot` UI (EN/BM/Manglish/ZH + conflict & diff cards) |
 | P1-M4: Unified Calendar & Conflict Engine | P1 | `feature/p1-calendar` | Pending | Depends on Phase 0 |
 | P1-M5: Live Camera Attendance & Watermark | P1 | `feature/p1-attendance` | Pending | Depends on Phase 0 + Supabase `attendance` bucket |
 | P2-T1: Global Layout & Landing Page | P2 | `feature/p2-layout` | Pending | Ready to branch after Phase 0 merges to `main` |
@@ -29,6 +29,7 @@
 - Implemented core shared infrastructure respecting strict import boundaries: `.env.example`, `backend/db/prisma.ts`, `backend/supabase/server.ts`, `backend/supabase/admin.ts`, `backend/auth/session.ts`, `backend/auth/permissions.ts`, `backend/http/api-response.ts`, `shared/constants/index.ts`, `shared/types/api.ts`, `frontend/lib/utils.ts`, and `frontend/lib/api-client.ts`.
 - **P1-M1 Auth & Role Onboarding:** Implemented `shared/validations/auth.ts` (`registerSchema`, `loginSchema`), `backend/services/auth.service.ts` (atomic Supabase Auth + Prisma `User` + `WorkerProfile`/`EmployerProfile` creation with orphan rollback on failure & `409 CONFLICT` duplicate handling), `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/session`, and `DESIGN.md`-compliant `/login` and `/register` pages with Worker/Employer role selector.
 - **P1-M2 ILMU AI & ComCard:** Implemented `shared/validations/profile.ts` (`comCardExtractionSchema`, `updateWorkerProfileSchema`), `backend/supabase/storage.ts` (private `comcards` bucket validation + signed URLs), `backend/services/ilmu.service.ts` (`callIlmuJson` 15s timeout + Zod + `extractComCardWithIlmu`), `backend/services/comcard.service.ts`, `GET/PUT /api/profile/worker`, `POST /api/profile/worker/comcard`, `POST /api/ai/comcard`, and Human-in-the-Loop `/profile` UI (`ComCardUpload`, `ComCardReviewForm`, `WorkerProfileForm`).
+- **P1-M3 JomParttime Bot:** Implemented `shared/validations/capture.ts` (`externalJobExtractionSchema`, `scheduleChangeDetectionSchema`), extended `ilmu.service.ts` (`extractExternalJobWithIlmu` with MYT reference timestamp, `detectScheduleChangeWithIlmu`), `backend/services/capture.service.ts` (strict worker ownership, half-open overlap check, `PENDING_CONFIRMATION` → `CONFIRMED`/`CONFLICTED`/`CANCELLED`), `/api/captures/*`, `/api/ai/{job-extraction,change-detection}`, and `/bot` UI (`ChatCaptureInput`, `ExtractionPreviewCard`, `ScheduleDiffCard`).
 
 ## 3. In Progress
 - None (Phase 0 merged to `main`; P1 and P2 can now branch off `main` cleanly).
@@ -38,6 +39,10 @@
 - **Supabase Dashboard:** Ensure email confirmation is disabled for MVP and private Storage buckets `comcards` and `attendance` are created.
 
 ## 5. API, Schema & Environment Changes
+- **External Job Capture & Bot APIs (P1-M3):**
+  - `GET/POST /api/captures`, `GET/PATCH /api/captures/[id]`, `POST /api/captures/[id]/extract`, `PATCH /api/captures/[id]/confirm`, `PATCH /api/captures/[id]/cancel`
+  - `POST /api/ai/job-extraction` (supports text or image screenshot; MYT relative date resolution; returns `AI_UNAVAILABLE` on timeout/missing key for manual fallback)
+  - `POST /api/ai/change-detection` (detects & applies Old vs. New schedule diffs with explicit worker confirmation)
 - **Worker Profile & ComCard AI APIs (P1-M2):**
   - `GET /api/profile/worker` & `PUT /api/profile/worker`: Authenticated `WORKER` profile read/update (with signed `comCardSignedUrl`).
   - `POST /api/profile/worker/comcard`: Uploads ComCard (PDF/JPEG/PNG/WebP, max 10MB) to private `comcards` bucket.
@@ -57,6 +62,15 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-04 18:09 MYT — P1 / Antigravity — P1-M3: JomParttime Bot (External Capture & Schedule Change Detection)
+- **Branch:** `feature/p1-bot-capture` (ready for Director review; not merged to `main`; P1-M2 merged to `main` as `7c43dc0`)
+- **Implemented:** `shared/validations/capture.ts`, ILMU AI external job extraction (with `Asia/Kuala_Lumpur` reference timestamp) & schedule change detection (`ilmu.service.ts`), `capture.service.ts` (ownership checks, half-open conflict detection, confirm/cancel/diff apply), 7 API routes under `/api/captures/*` and `/api/ai/*`, and mobile-first `/bot` workspace (`ChatCaptureInput`, `ExtractionPreviewCard`, `ScheduleDiffCard`).
+- **Files Created:** `shared/validations/capture.ts`, `backend/services/capture.service.ts`, `app/api/captures/route.ts`, `app/api/captures/[id]/route.ts`, `app/api/captures/[id]/extract/route.ts`, `app/api/captures/[id]/confirm/route.ts`, `app/api/captures/[id]/cancel/route.ts`, `app/api/ai/job-extraction/route.ts`, `app/api/ai/change-detection/route.ts`, `frontend/components/bot/ChatCaptureInput.tsx`, `frontend/components/bot/ExtractionPreviewCard.tsx`, `frontend/components/bot/ScheduleDiffCard.tsx`, `app/bot/page.tsx`.
+- **Files Modified:** `backend/services/ilmu.service.ts`, `team_log.md`.
+- **API / Schema / Env Changes:** Added `/api/captures*`, `/api/ai/job-extraction`, `/api/ai/change-detection`.
+- **Validation:** `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0 — `/bot` and `/api/*` dynamic).
+- **Known Issues / Next Dependency:** Ready for P1-M4 (`/calendar` unified feed + `.ics` export) once reviewed and merged.
 
 ### 2026-12-04 18:04 MYT — P1 / Antigravity — P1-M2: ILMU AI Gateway & ComCard Profile Parsing
 - **Branch:** `feature/p1-comcard` (ready for Director review; not merged to `main`)
