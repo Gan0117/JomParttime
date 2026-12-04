@@ -1,5 +1,6 @@
 import "server-only";
 import type { z } from "zod";
+import { detectPayUnitFromText } from "@/shared/lib/pay-utils";
 import {
   externalJobExtractionSchema,
   scheduleChangeDetectionSchema,
@@ -298,7 +299,10 @@ IMPORTANT:
 - Distinguish job invitations/offers from confirmed shifts; always output commitmentStatus as "PENDING_CONFIRMATION" because the worker must confirm.
 - NEVER invent missing pay, dates, times, or venues — preserve missing or unclear fields as null (and list them in missingFields or ambiguities).
 - Preserve Malaysian Ringgit as "MYR" and distinguish hourlyRate from totalPayment.
-- If pay is stated per day (e.g. "RM150/day"), record 150 in totalPayment (per-day shift pay) and keep hourlyRate null unless an hourly rate is explicitly stated.
+- Pay unit classification (set payUnit strictly):
+  - "RM13/hr", "per hour", "sejam" -> hourlyRate: 13, totalPayment: null, payUnit: "HOURLY"
+  - "RM150/day", "per day", "sehari" -> hourlyRate: null, totalPayment: 150, payUnit: "DAILY"
+  - "RM900 in total", "RM900 total", "lump sum", "all in" -> hourlyRate: null, totalPayment: 900, payUnit: "TOTAL"
 - Return ONLY valid JSON matching the exact schema:
 {
   "documentType": "EXTERNAL_JOB_COMMITMENT",
@@ -313,6 +317,7 @@ IMPORTANT:
   "address": string | null,
   "hourlyRate": number | null,
   "totalPayment": number | null,
+  "payUnit": "HOURLY" | "DAILY" | "TOTAL" | null,
   "currency": "MYR",
   "dressCode": string | null,
   "reportingInstructions": string | null,
@@ -336,14 +341,13 @@ export async function extractExternalJobWithIlmu(input: {
   if (isIlmuMockEnabled()) {
     logIlmuMockUsage();
     const text = input.originalText?.trim() ?? "";
-    const dayRateMatch = text.match(/RM\s*(\d+(?:\.\d{1,2})?)\s*\/\s*day/i);
-    const hrRateMatch = text.match(/RM\s*(\d+(?:\.\d{1,2})?)/i);
-    const totalPayment = dayRateMatch ? Number(dayRateMatch[1]) : null;
-    const hourlyRate = dayRateMatch
-      ? null
-      : hrRateMatch
-        ? Number(hrRateMatch[1])
-        : 13;
+    const detectedUnit = detectPayUnitFromText(text);
+    const amountMatch = text.match(/RM\s*(\d+(?:\.\d{1,2})?)/i);
+    const parsedAmount = amountMatch ? Number(amountMatch[1]) : 13;
+    const payUnit = detectedUnit ?? "HOURLY";
+    const totalPayment =
+      payUnit === "DAILY" || payUnit === "TOTAL" ? parsedAmount : null;
+    const hourlyRate = payUnit === "HOURLY" ? parsedAmount : null;
 
     let venue = "Mid Valley Megamall";
     if (/klcc/i.test(text)) {
@@ -407,6 +411,7 @@ export async function extractExternalJobWithIlmu(input: {
       address: null,
       hourlyRate,
       totalPayment,
+      payUnit,
       currency: "MYR",
       dressCode: "Black T-shirt",
       reportingInstructions: "Report at main entrance 15 minutes early.",

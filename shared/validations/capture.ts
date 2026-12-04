@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 export const jobCaptureSourceSchema = z.enum(["WHATSAPP", "TELEGRAM", "OTHER"]);
+export const payUnitSchema = z.enum(["HOURLY", "DAILY", "TOTAL"]);
+export type PayUnitValue = z.infer<typeof payUnitSchema>;
 export const commitmentStatusSchema = z.enum([
   "PENDING_CONFIRMATION",
   "CONFIRMED",
@@ -36,6 +38,7 @@ export const externalJobExtractionSchema = z.object({
   address: z.string().trim().nullable().default(null),
   hourlyRate: z.number().nonnegative().nullable().default(null),
   totalPayment: z.number().nonnegative().nullable().default(null),
+  payUnit: payUnitSchema.nullable().optional().default(null),
   currency: z.string().trim().default("MYR"),
   dressCode: z.string().trim().nullable().default(null),
   reportingInstructions: z.string().trim().nullable().default(null),

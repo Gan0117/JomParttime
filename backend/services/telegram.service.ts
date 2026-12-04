@@ -344,6 +344,7 @@ export async function handleTelegramUpdate(
   const replyText = formatTelegramCaptureReply({
     extraction,
     dates,
+    originalText: command.text,
     conflicts,
     scheduleChange,
     botPageUrl,

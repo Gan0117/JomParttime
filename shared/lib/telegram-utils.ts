@@ -1,4 +1,5 @@
 import { expandExtractedJobDates } from "@/shared/lib/capture-dates";
+import { resolvePayDisplay } from "@/shared/lib/pay-utils";
 import type {
   ExternalJobExtractionResult,
   ScheduleChangeDetectionResult,
@@ -42,12 +43,14 @@ export function canUseTelegramInlineUrl(appUrl: string): boolean {
 export function formatTelegramCaptureReply({
   extraction,
   dates: explicitDates,
+  originalText,
   conflicts,
   scheduleChange,
   botPageUrl,
 }: {
   extraction: ExternalJobExtractionResult | null;
   dates?: string[];
+  originalText?: string | null;
   conflicts: ScheduleConflictItem[];
   scheduleChange: ScheduleChangeDetectionResult | null;
   botPageUrl: string;
@@ -71,12 +74,15 @@ export function formatTelegramCaptureReply({
       ? `${extraction.startTime}–${extraction.endTime} MYT`
       : extraction.startTime ?? "Not detected";
 
-  const payLine =
-    extraction.hourlyRate !== null
-      ? `${extraction.currency} ${extraction.hourlyRate}/hr`
-      : extraction.totalPayment !== null
-        ? `${extraction.currency} ${extraction.totalPayment}${isMultiDay ? "/day" : " total"}`
-        : "Not detected";
+  const payResolved = resolvePayDisplay({
+    hourlyRate: extraction.hourlyRate,
+    totalPayment: extraction.totalPayment,
+    payUnit: extraction.payUnit,
+    currency: extraction.currency,
+    originalText,
+    shiftDays: dates.length || 1,
+  });
+  const payLine = payResolved ? payResolved.label : "Not detected";
 
   const lines = isMultiDay
     ? [
