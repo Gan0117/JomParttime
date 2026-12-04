@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
 **Last updated:** 2026-12-05 MYT  
-**Current Sprint / Phase:** P2-T4 Public Work Passport & Dashboards (`feature/p2-passport`, stacked on `feature/p2-reviews` → `feature/p2-marketplace` → `feature/p2-layout`, awaiting merge). All P2 tasks code-complete.  
+**Current Sprint / Phase:** P2 Visual UI pass (`feature/p2-visual-ui`, stacked on `feature/p2-passport` → `feature/p2-reviews` → `feature/p2-marketplace` → `feature/p2-layout`, awaiting merge). All P2 tasks code-complete.  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -16,6 +16,7 @@
 | P2-T1: Global Layout & Landing Page | P2 / Claude Code | `feature/p2-layout` | Completed (awaiting merge to `main`) | Public landing `/`, role-aware `(dashboard)` shell (top nav + mobile tab bar + user menu/sign-out), minimal `/dashboard` home |
 | P2-T2: Job Marketplace & Applicants | P2 | `feature/p2-marketplace` | Completed (awaiting merge; merge `feature/p2-layout` first) | Employer profile, job CRUD, marketplace + filters, apply with conflict check, applicant review (Accept/Reject, wa.me, ComCard, Passport), worker applications tracker; 16 unit tests |
 | P2-T3: Bidirectional Reviews | P2 | `feature/p2-reviews` | Completed (awaiting merge; merge `feature/p2-marketplace` first) | `review.service.ts`, `/api/reviews*`, `/reviews` (To review / Given / Received + modal), review links on applicant and application cards; 10 unit tests |
+| P2 Visual UI (data visualisation pass) | P2 | `feature/p2-visual-ui` | Completed (awaiting merge; contains all P2 branches) | `frontend/components/viz/*` (ring gauge, h-bar list, segment bar, lifecycle stepper, column chart, 14-day shift timeline, experience network) wired into dashboards, passport, applications, job cards, reviews; 7 unit tests |
 | P2-T4: Public Work Passport & Dashboards | P2 | `feature/p2-passport` | Completed (awaiting merge; merge `feature/p2-reviews` first) | `passport.service.ts`, `/api/passport/{me,settings,public/[token]}`, `/passport` (visibility + copy link + completion), public `/passport/public/[token]`, role dashboards on `/dashboard`; 6 unit tests |
 
 ## 2. Implemented Features
@@ -42,6 +43,11 @@
 - **Supabase Dashboard:** Ensure email confirmation is disabled for MVP and private Storage buckets `comcards` and `attendance` are created.
 
 ## 5. API, Schema & Environment Changes
+- **Visual UI DTO additions (P2, `feature/p2-visual-ui`):**
+  - `PublicPassportDto` (and `GET /api/passport/public/:token`, `/api/passport/me`) gained `monthlyHours` (6 MYT months of verified hours), `ratingDistribution` (5→1 stars) and `networkShifts` (job title, company, category, hours only, max 200, no PII).
+  - `WorkerDashboardDto` gained `generatedAt`, `timelineStart`, `timeline` (14 days: confirmed / external / conflict / pending), `monthlyHours`, `applicationMix`, `reputation`; recent applications carry `attendanceStatus`.
+  - `EmployerDashboardDto` gained `funnel` (applied → selected → checked out → verified → reviewed), `applicationsByDay` (14 MYT days), `ratingDistribution`, `averageReceived`.
+  - **New shared file (P2-authored, in P1-owned `shared/`):** `shared/lib/viz-math.ts` (pure MYT bucketing, rating distribution, lifecycle mapping). P1 please acknowledge.
 - **Passport & Dashboard APIs (P2-T4):**
   - `GET /api/passport/me` (`WORKER`): own passport + `token`, `isPublic`, `publicPath`, completion checklist.
   - `PATCH /api/passport/settings` (`WORKER`): `{ isPassportPublic: boolean }`.
@@ -103,6 +109,15 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 MYT — P2 / Claude Code — P2 Visual UI: data visualisation pass
+- **Branch:** `feature/p2-visual-ui` (branched from `feature/p2-passport`)
+- **Implemented:** A reusable `frontend/components/viz/` kit, modelled on the MouManTAI impact tracker. Single brand-blue series, status colours only for states and always labelled, hover/focus tooltips, legends, `prefers-reduced-motion` respected. Worker dashboard: obsidian hero with passport / rating / hit-rate rings, 14-day shift timeline (lanes for overlaps, Now marker, pinned detail card), verified-hours column chart, per-application lifecycle steppers, application-mix bar. Employer dashboard: seats / attendance / rating rings, hiring funnel with conversion notes, 14-day applications chart, per-shift seat-fill rings, rating breakdown. Passport (own + public): rating ring, interactive experience network (worker → categories → employers; select to trace with animated edges and a detail panel), monthly hours chart, vertical verified-history timeline, endorsement / rating / category bars, ring completion card. Applications: at-a-glance status bar and a lifecycle stepper per card. Job cards: seat-dot strip and a "Filling fast" label. Reviews: reputation panel (average ring, star breakdown, top endorsements).
+- **Files Created:** `frontend/components/viz/{tokens.ts,RingGauge,HBarList,SegmentBar,LifecycleStepper,ColumnChart,ShiftTimeline,ExperienceNetwork}.tsx`, `shared/lib/viz-math.ts`, `tests/viz-math.test.ts`.
+- **Files Modified:** `backend/services/{dashboard,passport}.service.ts`, `shared/validations/{dashboard,passport}.ts`, `frontend/components/layout/{WorkerDashboard,EmployerDashboard}.tsx`, `frontend/components/passport/{PassportView,PassportCompletionCard}.tsx`, `frontend/components/marketplace/{JobCard,ApplicationsList}.tsx`, `frontend/components/reviews/ReviewsWorkspace.tsx`, `team_log.md`.
+- **API / Schema / Env Changes:** DTO additions only (see Section 5). Zero Prisma schema changes, no new env vars, no new dependencies.
+- **Validation:** `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm test` (72/72 passed, 7 new), `npm run build` (exit 0). Checked in the browser as worker and employer at desktop and 375px mobile, using temporary `[VIZ-DEMO]` seed data that was deleted afterwards (DB back to 3 users, 3 jobs, 0 applications/attendance/reviews). The live check found and fixed two bugs: a function prop passed into a client chart, and a hydration mismatch on the timeline's Now marker (it now uses the server-provided `generatedAt`).
+- **Known Issues / Next Dependency:** Charts show empty states until real verified shifts exist. P1: please acknowledge `shared/lib/viz-math.ts`.
 
 ### 2026-12-05 MYT — P2 / Claude Code — P2-T4: Public Work Passport & Role Dashboards
 - **Branch:** `feature/p2-passport` (branched from `feature/p2-reviews`)

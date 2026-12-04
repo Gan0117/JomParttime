@@ -1,6 +1,10 @@
 import { BadgeCheck, Briefcase, Clock, Languages, Star, Wrench } from "lucide-react";
 import { StarRating } from "@/frontend/components/reviews/StarRating";
 import { formatMytDate } from "@/frontend/components/marketplace/format";
+import { ColumnChart } from "@/frontend/components/viz/ColumnChart";
+import { ExperienceNetwork } from "@/frontend/components/viz/ExperienceNetwork";
+import { HBarList } from "@/frontend/components/viz/HBarList";
+import { RingGauge } from "@/frontend/components/viz/RingGauge";
 import type { PublicPassportDto } from "@/shared/validations/passport";
 
 function initials(name: string): string {
@@ -16,46 +20,53 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
   return <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">{children}</p>;
 }
 
-/** Hero identity card (obsidian showcase, DESIGN.md §Public Work Passport). */
+/** Hero identity card (obsidian showcase, DESIGN.md §Public Work Passport) with reputation ring. */
 export function PassportHeroCard({ passport }: { passport: PublicPassportDto }) {
   const { worker, reputation } = passport;
   const stats = [
     { icon: Briefcase, label: "Verified shifts", value: reputation.completedShifts.toString() },
     { icon: Clock, label: "Verified hours", value: reputation.verifiedHours.toFixed(1) },
-    {
-      icon: Star,
-      label: `${reputation.totalReviews} review${reputation.totalReviews === 1 ? "" : "s"}`,
-      value: reputation.averageRating !== null ? reputation.averageRating.toFixed(1) : "—",
-    },
+    { icon: Star, label: "Published reviews", value: reputation.totalReviews.toString() },
   ];
 
   return (
-    <section className="rounded-[20px] bg-[#09090b] p-6 text-white sm:p-8">
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-        {worker.avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element -- avatar may be any Supabase public URL
-          <img
-            src={worker.avatarUrl}
-            alt=""
-            className="h-20 w-20 shrink-0 rounded-full object-cover ring-4 ring-white/10"
-          />
-        ) : (
-          <div className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-[#1d4ed8] font-heading text-2xl font-bold ring-4 ring-white/10">
-            {initials(worker.name)}
+    <section className="relative overflow-hidden rounded-[20px] bg-[#09090b] p-6 text-white sm:p-8">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:18px_18px] [mask-image:linear-gradient(to_left,black,transparent_75%)]"
+      />
+      <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+          {worker.avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- avatar may be any Supabase public URL
+            <img src={worker.avatarUrl} alt="" className="h-20 w-20 shrink-0 rounded-full object-cover ring-4 ring-white/10" />
+          ) : (
+            <div className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-[#1d4ed8] font-heading text-2xl font-bold ring-4 ring-white/10">
+              {initials(worker.name)}
+            </div>
+          )}
+          <div className="min-w-0">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#86efac]">
+              <BadgeCheck className="h-3.5 w-3.5" />
+              Verified on JomParttime
+            </span>
+            <h1 className="mt-2 font-heading text-2xl font-bold tracking-[-0.025em] sm:text-[32px] sm:leading-[38px]">{worker.name}</h1>
+            <p className="mt-1 text-sm text-white/70 sm:text-base">{worker.headline ?? "Part-time professional"}</p>
           </div>
-        )}
-        <div className="min-w-0">
-          <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#a5b4fc]">
-            <BadgeCheck className="h-3.5 w-3.5" />
-            Verified on JomParttime
-          </span>
-          <h1 className="mt-2 font-heading text-2xl font-bold tracking-[-0.025em] sm:text-[32px] sm:leading-[38px]">
-            {worker.name}
-          </h1>
-          <p className="mt-1 text-sm text-white/70 sm:text-base">{worker.headline ?? "Part-time professional"}</p>
         </div>
+        <figure className="flex flex-col items-center gap-1.5">
+          <RingGauge
+            dark
+            parts={[{ value: (reputation.averageRating ?? 0) / 5, color: "#f59e0b" }]}
+            center={reputation.averageRating !== null ? reputation.averageRating.toFixed(1) : "—"}
+            caption="out of 5"
+            size={104}
+            label={`Average employer rating ${reputation.averageRating ?? "not yet rated"} out of 5`}
+          />
+          <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50">Employer rating</figcaption>
+        </figure>
       </div>
-      <dl className="mt-6 grid grid-cols-3 gap-3 border-t border-white/10 pt-5">
+      <dl className="relative mt-6 grid grid-cols-3 gap-3 border-t border-white/10 pt-5">
         {stats.map(({ icon: Icon, label, value }) => (
           <div key={label}>
             <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/50">
@@ -83,115 +94,155 @@ function ChipList({ items, empty }: { items: string[]; empty: string }) {
   );
 }
 
-/** Everything below the hero: summary, reputation, verified history. */
+/** Everything below the hero: experience map, charts, reputation, verified history. */
 export function PassportBody({ passport }: { passport: PublicPassportDto }) {
-  const { worker, endorsements, categories, history, recentReviews } = passport;
+  const { worker, endorsements, categories, history, recentReviews, reputation } = passport;
+  const hoursTotal = passport.monthlyHours.reduce((sum, m) => sum + m.value, 0);
 
   return (
-    <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
-      <div className="space-y-6">
-        {worker.bio ? (
+    <div className="mt-6 space-y-6">
+      <section className="rounded-[20px] border border-[#e5e7eb] p-5">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <Eyebrow>Experience network</Eyebrow>
+            <p className="mt-1 text-sm text-[#6b7280]">Who {worker.name.split(" ")[0]} has worked for, in which roles. Every link is a PIC-verified shift.</p>
+          </div>
+        </div>
+        <ExperienceNetwork name={worker.name} shifts={passport.networkShifts} />
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-6">
           <section className="rounded-2xl border border-[#e5e7eb] p-5">
-            <Eyebrow>About</Eyebrow>
-            <p className="mt-2 whitespace-pre-line text-sm leading-[22px] text-[#374151]">{worker.bio}</p>
+            <Eyebrow>Verified hours · last 6 months</Eyebrow>
+            <p className="mb-4 mt-1 text-[13px] text-[#6b7280]">
+              <span className="font-heading text-xl font-bold tabular-nums text-[#09090b]">{hoursTotal.toFixed(1)}</span> hours in this period ·{" "}
+              {reputation.verifiedHours.toFixed(1)} all-time
+            </p>
+            <ColumnChart
+              ariaLabel="Verified hours per month"
+              data={passport.monthlyHours.map((m) => ({
+                key: m.key,
+                label: m.label,
+                value: m.value,
+                detail: `${m.count} verified shift${m.count === 1 ? "" : "s"}`,
+              }))}
+              unit="h"
+            />
           </section>
-        ) : null}
 
-        <section className="rounded-2xl border border-[#e5e7eb] p-5">
-          <Eyebrow>Verified shift history</Eyebrow>
-          {history.length ? (
-            <ol className="mt-3 divide-y divide-[#e5e7eb]">
-              {history.map((item, index) => (
-                <li key={`${item.shiftDate}-${index}`} className="flex items-start gap-3 py-3">
-                  <span className="mt-1 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#dcfce7]">
-                    <BadgeCheck className="h-3.5 w-3.5 text-[#15803d]" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-[#111827]">{item.jobTitle}</p>
-                    <p className="text-[13px] text-[#6b7280]">
-                      {item.companyName}
-                      {item.category ? ` · ${item.category}` : ""}
-                    </p>
-                  </div>
-                  <div className="text-right text-[13px] tabular-nums text-[#6b7280]">
-                    <p>{formatMytDate(item.shiftDate)}</p>
-                    {item.hours !== null ? <p className="font-medium text-[#111827]">{item.hours.toFixed(1)} h</p> : null}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="mt-2 text-sm text-[#9ca3af]">No verified shifts yet.</p>
-          )}
-        </section>
+          {worker.bio ? (
+            <section className="rounded-2xl border border-[#e5e7eb] p-5">
+              <Eyebrow>About</Eyebrow>
+              <p className="mt-2 whitespace-pre-line text-sm leading-[22px] text-[#374151]">{worker.bio}</p>
+            </section>
+          ) : null}
 
-        <section className="rounded-2xl border border-[#e5e7eb] p-5">
-          <Eyebrow>Employer feedback</Eyebrow>
-          {recentReviews.length ? (
-            <ul className="mt-3 space-y-4">
-              {recentReviews.map((review, index) => (
-                <li key={`${review.shiftDate}-${index}`}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StarRating value={review.rating} size="sm" />
-                    <span className="text-[13px] text-[#6b7280]">
-                      {review.companyName} · {formatMytDate(review.shiftDate)}
+          <section className="rounded-2xl border border-[#e5e7eb] p-5">
+            <Eyebrow>Verified shift history</Eyebrow>
+            {history.length ? (
+              <ol className="relative mt-4 ml-3 border-l-2 border-[#e5e7eb]">
+                {history.map((item, index) => (
+                  <li key={`${item.shiftDate}-${index}`} className="relative pb-4 pl-6 last:pb-0">
+                    <span className="absolute -left-[13px] top-0 grid h-6 w-6 place-items-center rounded-full border-2 border-white bg-[#dcfce7]">
+                      <BadgeCheck className="h-3.5 w-3.5 text-[#15803d]" />
                     </span>
-                  </div>
-                  {review.comment ? <p className="mt-1 text-sm text-[#374151]">{review.comment}</p> : null}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-2 text-sm text-[#9ca3af]">No published reviews yet.</p>
-          )}
-        </section>
-      </div>
+                    <div className="flex items-start gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-[#111827]">{item.jobTitle}</p>
+                        <p className="text-[13px] text-[#6b7280]">
+                          {item.companyName}
+                          {item.category ? ` · ${item.category}` : ""}
+                        </p>
+                      </div>
+                      <div className="text-right text-[13px] tabular-nums text-[#6b7280]">
+                        <p>{formatMytDate(item.shiftDate)}</p>
+                        {item.hours !== null ? <p className="font-semibold text-[#111827]">{item.hours.toFixed(1)} h</p> : null}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-2 text-sm text-[#9ca3af]">No verified shifts yet.</p>
+            )}
+          </section>
 
-      <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-        <section className="rounded-[20px] border border-[#e5e7eb] p-5">
-          <Eyebrow>Endorsements</Eyebrow>
-          {endorsements.length ? (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {endorsements.map((item) => (
-                <span
-                  key={item.tag}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#e5e7eb] px-3 py-1 text-[13px] font-medium text-[#111827]"
-                >
-                  {item.tag}
-                  <span className="tabular-nums text-[#9ca3af]">· {item.count}</span>
-                </span>
-              ))}
+          <section className="rounded-2xl border border-[#e5e7eb] p-5">
+            <Eyebrow>Employer feedback</Eyebrow>
+            {recentReviews.length ? (
+              <ul className="mt-3 space-y-4">
+                {recentReviews.map((review, index) => (
+                  <li key={`${review.shiftDate}-${index}`} className="border-l-2 border-[#f59e0b] pl-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StarRating value={review.rating} size="sm" />
+                      <span className="text-[13px] text-[#6b7280]">
+                        {review.companyName} · {formatMytDate(review.shiftDate)}
+                      </span>
+                    </div>
+                    {review.comment ? <p className="mt-1 text-sm text-[#374151]">“{review.comment}”</p> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-[#9ca3af]">No published reviews yet.</p>
+            )}
+          </section>
+        </div>
+
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+          <section className="rounded-[20px] border border-[#e5e7eb] p-5">
+            <Eyebrow>Endorsements</Eyebrow>
+            <div className="mt-3">
+              {endorsements.length ? (
+                <HBarList
+                  ariaLabel="Endorsements from employers"
+                  rows={endorsements.slice(0, 8).map((item) => ({ label: item.tag, value: item.count, display: `×${item.count}` }))}
+                />
+              ) : (
+                <p className="text-sm text-[#9ca3af]">No endorsements yet.</p>
+              )}
             </div>
-          ) : (
-            <p className="mt-2 text-sm text-[#9ca3af]">No endorsements yet.</p>
-          )}
-        </section>
-        <section className="space-y-4 rounded-[20px] border border-[#e5e7eb] p-5">
-          <div>
-            <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[#111827]">
-              <Wrench className="h-4 w-4 text-[#6b7280]" /> Skills
-            </p>
-            <ChipList items={worker.skills} empty="No skills listed." />
-          </div>
-          <div>
-            <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[#111827]">
-              <Languages className="h-4 w-4 text-[#6b7280]" /> Languages
-            </p>
-            <ChipList items={worker.languages} empty="No languages listed." />
-          </div>
+          </section>
+          <section className="rounded-[20px] border border-[#e5e7eb] p-5">
+            <Eyebrow>Rating breakdown</Eyebrow>
+            <div className="mt-3">
+              <HBarList
+                ariaLabel="Employer ratings by star"
+                rows={passport.ratingDistribution.map((row) => ({ label: `${row.stars} ★`, value: row.count }))}
+              />
+            </div>
+          </section>
           {categories.length ? (
+            <section className="rounded-[20px] border border-[#e5e7eb] p-5">
+              <Eyebrow>Experience by category</Eyebrow>
+              <div className="mt-3">
+                <HBarList
+                  ariaLabel="Verified shifts by category"
+                  rows={categories.map((item) => ({ label: item.category, value: item.count, display: `${item.count} shift${item.count === 1 ? "" : "s"}` }))}
+                />
+              </div>
+            </section>
+          ) : null}
+          <section className="space-y-4 rounded-[20px] border border-[#e5e7eb] p-5">
             <div>
               <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[#111827]">
-                <Briefcase className="h-4 w-4 text-[#6b7280]" /> Experience
+                <Wrench className="h-4 w-4 text-[#6b7280]" /> Skills
               </p>
-              <ChipList items={categories.map((item) => `${item.category} · ${item.count}`)} empty="" />
+              <ChipList items={worker.skills} empty="No skills listed." />
             </div>
-          ) : null}
-        </section>
-        <p className="px-1 text-xs text-[#9ca3af]">
-          Member since {formatMytDate(worker.memberSince)}. Shifts and hours count only PIC-verified attendance.
-        </p>
-      </aside>
+            <div>
+              <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[#111827]">
+                <Languages className="h-4 w-4 text-[#6b7280]" /> Languages
+              </p>
+              <ChipList items={worker.languages} empty="No languages listed." />
+            </div>
+          </section>
+          <p className="px-1 text-xs text-[#9ca3af]">
+            Member since {formatMytDate(worker.memberSince)}. Shifts and hours count only PIC-verified attendance.
+          </p>
+        </aside>
+      </div>
     </div>
   );
 }

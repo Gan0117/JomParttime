@@ -1,51 +1,101 @@
 import Link from "next/link";
 import { AlertTriangle, Camera, CalendarCheck, Clock, Hourglass, Search, Star } from "lucide-react";
-import { DashboardHeading, EmptyLine, Panel, StatTile } from "@/frontend/components/layout/DashboardParts";
+import { EmptyLine, Panel, StatTile } from "@/frontend/components/layout/DashboardParts";
 import { PassportCompletionCard } from "@/frontend/components/passport/PassportCompletionCard";
 import { StatusPill } from "@/frontend/components/marketplace/StatusPill";
 import { formatMytDate, formatMytTimeRange } from "@/frontend/components/marketplace/format";
+import { ColumnChart } from "@/frontend/components/viz/ColumnChart";
+import { LifecycleStepper } from "@/frontend/components/viz/LifecycleStepper";
+import { RingGauge } from "@/frontend/components/viz/RingGauge";
+import { SegmentBar } from "@/frontend/components/viz/SegmentBar";
+import { ShiftTimeline } from "@/frontend/components/viz/ShiftTimeline";
 import type { WorkerDashboardDto } from "@/shared/validations/dashboard";
 
 export function WorkerDashboard({ data, fullName }: { data: WorkerDashboardDto; fullName: string }) {
   const firstName = fullName.trim().split(/\s+/)[0] || fullName;
-  const { stats } = data;
+  const { stats, reputation, applicationMix } = data;
+  const totalApps = applicationMix.pending + applicationMix.accepted + applicationMix.rejected + applicationMix.withdrawn;
+  const hoursTotal = data.monthlyHours.reduce((sum, m) => sum + m.value, 0);
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <DashboardHeading
-        eyebrow="Worker dashboard"
-        title={`Welcome back, ${firstName}`}
-        subtitle="Your shifts, applications and verified record in one place."
-      />
+      {/* Hero: identity + three headline rings */}
+      <section className="relative overflow-hidden rounded-[20px] bg-[#09090b] p-6 text-white sm:p-8">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:18px_18px] [mask-image:linear-gradient(to_left,black,transparent_70%)]"
+        />
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/50">Worker dashboard</p>
+            <h1 className="mt-1.5 font-heading text-2xl font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-[38px]">
+              Welcome back, {firstName}
+            </h1>
+            <p className="mt-1.5 max-w-md text-sm text-white/60">
+              {stats.confirmedCommitments
+                ? `${stats.confirmedCommitments} confirmed shift${stats.confirmedCommitments === 1 ? "" : "s"} ahead. Every verified one grows your Work Passport.`
+                : "No shifts booked yet. Find one in the marketplace and start your verified record."}
+            </p>
+          </div>
+          <div className="flex gap-4 sm:gap-8">
+            <figure className="flex flex-col items-center gap-1.5">
+              <RingGauge dark value={data.passport.completion.percent / 100} center={`${data.passport.completion.percent}%`} caption="complete" size={96} className="h-20 w-20 sm:h-24 sm:w-24" label={`Passport ${data.passport.completion.percent}% complete`} />
+              <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50">Passport</figcaption>
+            </figure>
+            <figure className="flex flex-col items-center gap-1.5">
+              <RingGauge
+                dark
+                value={(reputation.averageRating ?? 0) / 5}
+                parts={[{ value: (reputation.averageRating ?? 0) / 5, color: "#f59e0b" }]}
+                center={reputation.averageRating !== null ? reputation.averageRating.toFixed(1) : "—"}
+                caption={`${reputation.totalReviews} review${reputation.totalReviews === 1 ? "" : "s"}`}
+                size={96} className="h-20 w-20 sm:h-24 sm:w-24"
+                label={`Average rating ${reputation.averageRating ?? "none"} out of 5`}
+              />
+              <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50">Rating</figcaption>
+            </figure>
+            <figure className="flex flex-col items-center gap-1.5">
+              <RingGauge
+                dark
+                parts={[{ value: totalApps ? applicationMix.accepted / totalApps : 0, color: "#22c55e" }]}
+                center={totalApps ? `${Math.round((applicationMix.accepted / totalApps) * 100)}%` : "—"}
+                caption="selected"
+                size={96} className="h-20 w-20 sm:h-24 sm:w-24"
+                label={`${applicationMix.accepted} of ${totalApps} applications selected`}
+              />
+              <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50">Hit rate</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
 
       {data.reminders.length ? (
-        <div className="mb-6 space-y-2">
+        <div className="mt-6 space-y-2">
           {data.reminders.map((reminder) => (
             <Link
               key={reminder.applicationId}
               href={`/attendance/${reminder.applicationId}`}
-              className="flex flex-wrap items-center gap-3 rounded-2xl bg-[#09090b] p-4 text-white"
+              className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-[#1d4ed8] bg-[#eff6ff] p-4"
             >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10">
+              <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1d4ed8] text-white">
                 <Camera className="h-5 w-5" />
+                <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-[#eff6ff] bg-[#dc2626] motion-safe:animate-pulse" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">
+                <p className="text-sm font-semibold text-[#111827]">
                   {reminder.action === "CHECK_IN" ? "Check in" : "Check out"} · {reminder.jobTitle}
                 </p>
-                <p className="text-[13px] tabular-nums text-white/60">
+                <p className="text-[13px] tabular-nums text-[#374151]">
                   {formatMytDate(reminder.startAt)} · {formatMytTimeRange(reminder.startAt, reminder.endAt)} · {reminder.venue}
                 </p>
               </div>
-              <span className="inline-flex h-10 items-center rounded-full bg-white px-4 text-sm font-semibold text-[#09090b]">
-                Open camera
-              </span>
+              <span className="inline-flex h-10 items-center rounded-full bg-[#1d4ed8] px-4 text-sm font-semibold text-white">Open camera</span>
             </Link>
           ))}
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Confirmed" value={stats.confirmedCommitments.toString()} icon={CalendarCheck} tone="verified" />
         <StatTile label="Pending applications" value={stats.pendingApplications.toString()} icon={Hourglass} tone="pending" />
         <StatTile label="Verified hours" value={stats.verifiedHours.toFixed(1)} icon={Clock} />
@@ -58,32 +108,87 @@ export function WorkerDashboard({ data, fullName }: { data: WorkerDashboardDto; 
             <AlertTriangle className="h-4 w-4" />
             {data.conflicts.length} upcoming shift{data.conflicts.length === 1 ? " overlaps" : "s overlap"} with another commitment
           </p>
-          <ul className="mt-2 space-y-1 text-[13px] text-[#7f1d1d]">
-            {data.conflicts.slice(0, 3).map((event) => (
-              <li key={event.id}>
-                {event.title} · {formatMytDate(event.startAt)} {formatMytTimeRange(event.startAt, event.endAt)}
-              </li>
-            ))}
-          </ul>
-          <Link href="/calendar" className="mt-2 inline-flex text-sm font-semibold text-[#b91c1c] hover:underline">
+          <Link href="/calendar" className="mt-1 inline-flex text-sm font-semibold text-[#b91c1c] hover:underline">
             Review in calendar
           </Link>
         </div>
       ) : null}
 
+      <div className="mt-6">
+        <Panel title="Next 14 days" href="/calendar" linkLabel="Full calendar">
+          <ShiftTimeline
+            startIso={data.timelineStart}
+            nowIso={data.generatedAt}
+            items={data.timeline.map((item) => ({ ...item, href: item.href ?? undefined }))}
+          />
+        </Panel>
+      </div>
+
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
-          <Panel title="Upcoming shifts" href="/calendar" linkLabel="Calendar">
-            {data.upcomingShifts.length ? (
+          <Panel title="Verified hours · last 6 months" href="/passport" linkLabel="Passport">
+            <p className="-mt-1 mb-4 text-[13px] text-[#6b7280]">
+              <span className="font-heading text-xl font-bold tabular-nums text-[#09090b]">{hoursTotal.toFixed(1)}</span> hours,
+              counted only after the PIC verifies your attendance.
+            </p>
+            <ColumnChart
+              ariaLabel="Verified hours per month"
+              data={data.monthlyHours.map((m) => ({
+                key: m.key,
+                label: m.label,
+                value: m.value,
+                detail: `${m.count} verified shift${m.count === 1 ? "" : "s"}`,
+              }))}
+              unit="h"
+            />
+          </Panel>
+
+          <Panel title="Application journeys" href="/applications">
+            {[...data.pendingApplications, ...data.recentUpdates].length ? (
               <ul className="divide-y divide-[#e5e7eb]">
-                {data.upcomingShifts.map((event) => (
-                  <li key={event.id} className="flex items-center gap-3 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-[#111827]">{event.title}</p>
+                {[...data.pendingApplications, ...data.recentUpdates].slice(0, 6).map((app) => (
+                  <li key={app.applicationId} className="grid gap-3 py-3 sm:grid-cols-[1fr_220px] sm:items-center">
+                    <Link href={`/marketplace/${app.jobId}`} className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#111827] hover:underline">{app.jobTitle}</p>
                       <p className="text-[13px] tabular-nums text-[#6b7280]">
-                        {formatMytDate(event.startAt)} · {formatMytTimeRange(event.startAt, event.endAt)}
-                        {event.venue ? ` · ${event.venue}` : ""}
+                        {app.companyName} · {formatMytDate(app.startAt)}
                       </p>
+                    </Link>
+                    <LifecycleStepper status={app.status} attendanceStatus={app.attendanceStatus} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyLine>Apply to a shift to see its journey from applied to verified.</EmptyLine>
+            )}
+          </Panel>
+        </div>
+
+        <aside className="space-y-4">
+          <section className="rounded-[20px] border border-[#e5e7eb] p-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">Application mix</p>
+            <p className="mt-1 font-heading text-xl font-bold tabular-nums text-[#09090b]">{totalApps} total</p>
+            <div className="mt-3">
+              <SegmentBar
+                ariaLabel="Applications by status"
+                segments={[
+                  { label: "Selected", count: applicationMix.accepted, tone: "verified" },
+                  { label: "Pending", count: applicationMix.pending, tone: "pending" },
+                  { label: "Not selected", count: applicationMix.rejected, tone: "neutral" },
+                  { label: "Withdrawn", count: applicationMix.withdrawn, tone: "ink" },
+                ]}
+              />
+            </div>
+          </section>
+          <PassportCompletionCard completion={data.passport.completion} compact />
+          <Panel title="Upcoming">
+            {data.upcomingShifts.length ? (
+              <ul className="space-y-2.5">
+                {data.upcomingShifts.slice(0, 3).map((event) => (
+                  <li key={event.id} className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-semibold text-[#111827]">{event.title}</p>
+                      <p className="text-[12px] tabular-nums text-[#6b7280]">{formatMytDate(event.startAt)}</p>
                     </div>
                     <StatusPill
                       status={event.status === "CONFLICTED" ? "FLAGGED_FOR_REVIEW" : "ACCEPTED"}
@@ -93,70 +198,10 @@ export function WorkerDashboard({ data, fullName }: { data: WorkerDashboardDto; 
                 ))}
               </ul>
             ) : (
-              <EmptyLine>No upcoming shifts yet. Apply in the marketplace or capture one with the bot.</EmptyLine>
+              <EmptyLine>Nothing booked.</EmptyLine>
             )}
           </Panel>
-
-          <Panel title="Pending applications" href="/applications">
-            {data.pendingApplications.length ? (
-              <ul className="divide-y divide-[#e5e7eb]">
-                {data.pendingApplications.map((app) => (
-                  <li key={app.applicationId} className="flex items-center gap-3 py-3">
-                    <Link href={`/marketplace/${app.jobId}`} className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-[#111827] hover:underline">{app.jobTitle}</p>
-                      <p className="text-[13px] tabular-nums text-[#6b7280]">
-                        {app.companyName} · {formatMytDate(app.startAt)}
-                      </p>
-                    </Link>
-                    <StatusPill status={app.status} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyLine>No pending applications.</EmptyLine>
-            )}
-          </Panel>
-
-          <Panel title="Recent updates" href="/applications">
-            {data.recentUpdates.length ? (
-              <ul className="divide-y divide-[#e5e7eb]">
-                {data.recentUpdates.map((app) => (
-                  <li key={app.applicationId} className="flex items-center gap-3 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-[#111827]">{app.jobTitle}</p>
-                      <p className="text-[13px] text-[#6b7280]">
-                        {app.companyName} · updated {formatMytDate(app.updatedAt)}
-                      </p>
-                    </div>
-                    <StatusPill status={app.status} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyLine>Employer decisions on your applications will appear here.</EmptyLine>
-            )}
-          </Panel>
-        </div>
-
-        <aside className="space-y-4">
-          <PassportCompletionCard completion={data.passport.completion} compact />
-          <Link
-            href="/passport"
-            className="flex items-center justify-between rounded-[20px] bg-[#09090b] p-5 text-white"
-          >
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/50">Work Passport</p>
-              <p className="mt-1 font-heading text-lg font-semibold">
-                {stats.completedShifts} verified shift{stats.completedShifts === 1 ? "" : "s"}
-              </p>
-              <p className="text-[13px] text-white/60">{data.passport.isPublic ? "Public · shareable" : "Private"}</p>
-            </div>
-            <span className="text-sm font-semibold text-[#a5b4fc]">Open</span>
-          </Link>
-          <Link
-            href="/marketplace"
-            className="flex h-12 items-center justify-center gap-2 rounded-full bg-[#1d4ed8] text-sm font-semibold text-white"
-          >
+          <Link href="/marketplace" className="flex h-12 items-center justify-center gap-2 rounded-full bg-[#1d4ed8] text-sm font-semibold text-white">
             <Search className="h-4 w-4" />
             Find shifts
           </Link>

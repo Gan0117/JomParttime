@@ -1,63 +1,145 @@
 import Link from "next/link";
 import { Briefcase, ClipboardCheck, Inbox, Plus, Star, UserCheck } from "lucide-react";
-import { DashboardHeading, EmptyLine, Panel, StatTile } from "@/frontend/components/layout/DashboardParts";
+import { EmptyLine, Panel, StatTile } from "@/frontend/components/layout/DashboardParts";
 import { ReviewCard } from "@/frontend/components/reviews/ReviewCard";
 import { StatusPill } from "@/frontend/components/marketplace/StatusPill";
 import { formatMytDate, formatMytTime, formatMytTimeRange } from "@/frontend/components/marketplace/format";
+import { ColumnChart } from "@/frontend/components/viz/ColumnChart";
+import { HBarList } from "@/frontend/components/viz/HBarList";
+import { RingGauge } from "@/frontend/components/viz/RingGauge";
+import { VIZ } from "@/frontend/components/viz/tokens";
 import type { EmployerDashboardDto } from "@/shared/validations/dashboard";
 
+function pct(part: number, whole: number): string {
+  return whole ? `${Math.round((part / whole) * 100)}%` : "—";
+}
+
 export function EmployerDashboard({ data, companyName }: { data: EmployerDashboardDto; companyName: string | null }) {
-  const { stats } = data;
+  const { stats, funnel } = data;
+  const seats = data.upcomingJobs.reduce((sum, job) => sum + job.requiredWorkers, 0);
+  const filled = data.upcomingJobs.reduce((sum, job) => sum + Math.min(job.acceptedCount, job.requiredWorkers), 0);
+  const appsTwoWeeks = data.applicationsByDay.reduce((sum, day) => sum + day.value, 0);
+  const totalRatings = data.ratingDistribution.reduce((sum, row) => sum + row.count, 0);
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <DashboardHeading
-          eyebrow={`Employer · ${companyName ?? "Company"}`}
-          title="Shift operations"
-          subtitle="Applicants, attendance verification and reviews across your jobs."
+      <section className="relative overflow-hidden rounded-[20px] bg-[#09090b] p-6 text-white sm:p-8">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:18px_18px] [mask-image:linear-gradient(to_left,black,transparent_70%)]"
         />
-        <Link
-          href="/employer/jobs/new"
-          className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#09090b] px-5 text-sm font-semibold text-white"
-        >
-          <Plus className="h-4 w-4" />
-          Post a shift
-        </Link>
-      </div>
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/50">Employer · {companyName ?? "Company"}</p>
+            <h1 className="mt-1.5 font-heading text-2xl font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-[38px]">Shift operations</h1>
+            <p className="mt-1.5 max-w-md text-sm text-white/60">
+              {filled} of {seats} upcoming seats filled · {stats.pendingVerifications} attendance record
+              {stats.pendingVerifications === 1 ? "" : "s"} waiting for you.
+            </p>
+            <Link href="/employer/jobs/new" className="mt-4 inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-5 text-sm font-semibold text-[#09090b]">
+              <Plus className="h-4 w-4" />
+              Post a shift
+            </Link>
+          </div>
+          <div className="flex gap-4 sm:gap-8">
+            <figure className="flex flex-col items-center gap-1.5">
+              <RingGauge dark parts={[{ value: seats ? filled / seats : 0, color: "#3b82f6" }]} center={pct(filled, seats)} caption="filled" size={96} className="h-20 w-20 sm:h-24 sm:w-24" label={`${filled} of ${seats} seats filled`} />
+              <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50">Seats</figcaption>
+            </figure>
+            <figure className="flex flex-col items-center gap-1.5">
+              <RingGauge
+                dark
+                parts={[{ value: funnel.checkedOut ? funnel.verified / funnel.checkedOut : 0, color: "#22c55e" }]}
+                center={pct(funnel.verified, funnel.checkedOut)}
+                caption="verified"
+                size={96} className="h-20 w-20 sm:h-24 sm:w-24"
+                label={`${funnel.verified} of ${funnel.checkedOut} completed shifts verified`}
+              />
+              <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50">Attendance</figcaption>
+            </figure>
+            <figure className="flex flex-col items-center gap-1.5">
+              <RingGauge
+                dark
+                parts={[{ value: (data.averageReceived ?? 0) / 5, color: "#f59e0b" }]}
+                center={data.averageReceived !== null ? data.averageReceived.toFixed(1) : "—"}
+                caption={`${totalRatings} review${totalRatings === 1 ? "" : "s"}`}
+                size={96} className="h-20 w-20 sm:h-24 sm:w-24"
+                label={`Workers rate you ${data.averageReceived ?? "not yet"} out of 5`}
+              />
+              <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50">Worker rating</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
         <StatTile label="Active jobs" value={stats.activeJobs.toString()} icon={Briefcase} />
         <StatTile label="Applications" value={stats.totalApplications.toString()} icon={Inbox} />
         <StatTile label="Selected workers" value={stats.selectedWorkers.toString()} icon={UserCheck} tone="verified" />
-        <StatTile
-          label="To verify"
-          value={stats.pendingVerifications.toString()}
-          icon={ClipboardCheck}
-          tone={stats.pendingVerifications ? "pending" : "neutral"}
-        />
+        <StatTile label="To verify" value={stats.pendingVerifications.toString()} icon={ClipboardCheck} tone={stats.pendingVerifications ? "pending" : "neutral"} />
         <StatTile label="Reviews to give" value={stats.reviewsToGive.toString()} icon={Star} tone={stats.reviewsToGive ? "pending" : "neutral"} />
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Panel title="Hiring funnel">
+          <HBarList
+            ariaLabel="Hiring funnel from application to review"
+            max={funnel.applied}
+            rows={[
+              { label: "Applied", value: funnel.applied, note: `${funnel.pending} still awaiting your decision` },
+              { label: "Selected", value: funnel.accepted, note: `${pct(funnel.accepted, funnel.applied)} of applicants` },
+              { label: "Checked out", value: funnel.checkedOut, note: `${pct(funnel.checkedOut, funnel.accepted)} of selected completed the shift` },
+              { label: "Verified", value: funnel.verified, note: `${pct(funnel.verified, funnel.checkedOut)} of completed shifts verified by PIC` },
+              { label: "Reviewed", value: funnel.reviewed, note: `${pct(funnel.reviewed, funnel.checkedOut)} of completed shifts reviewed` },
+            ]}
+          />
+        </Panel>
+        <Panel title="Applications · last 14 days">
+          <p className="-mt-1 mb-4 text-[13px] text-[#6b7280]">
+            <span className="font-heading text-xl font-bold tabular-nums text-[#09090b]">{appsTwoWeeks}</span> new applications
+          </p>
+          <ColumnChart
+            ariaLabel="Applications received per day, last 14 days"
+            height={140}
+            showEveryLabel={false}
+            data={data.applicationsByDay.map((day) => ({
+              key: day.key,
+              label: new Date(`${day.key}T00:00:00+08:00`).toLocaleDateString("en-MY", { day: "numeric", month: "short", timeZone: "Asia/Kuala_Lumpur" }),
+              value: day.value,
+              detail: day.value === 1 ? "1 application" : `${day.value} applications`,
+            }))}
+          />
+        </Panel>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
         <div className="space-y-6">
-          <Panel title="Upcoming shifts" href="/employer/jobs" linkLabel="My jobs">
+          <Panel title="Upcoming shifts · seat fill" href="/employer/jobs" linkLabel="My jobs">
             {data.upcomingJobs.length ? (
-              <ul className="divide-y divide-[#e5e7eb]">
+              <ul className="grid gap-3 sm:grid-cols-2">
                 {data.upcomingJobs.map((job) => (
                   <li key={job.jobId}>
-                    <Link href={`/employer/jobs/${job.jobId}`} className="flex items-center gap-3 py-3">
+                    <Link href={`/employer/jobs/${job.jobId}`} className="flex items-center gap-3 rounded-2xl border border-[#e5e7eb] p-3.5 transition-colors hover:border-[#1d4ed8]">
+                      <RingGauge
+                        parts={[
+                          { value: Math.min(job.acceptedCount / job.requiredWorkers, 1), color: VIZ.brand },
+                          { value: Math.min(job.pendingCount / job.requiredWorkers, 1), color: "#fcd34d" },
+                        ]}
+                        center={`${job.acceptedCount}/${job.requiredWorkers}`}
+                        size={64}
+                        stroke={12}
+                        label={`${job.acceptedCount} of ${job.requiredWorkers} selected, ${job.pendingCount} pending`}
+                      />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-[#111827] hover:underline">{job.title}</p>
-                        <p className="text-[13px] tabular-nums text-[#6b7280]">
-                          {formatMytDate(job.startAt)} · {formatMytTimeRange(job.startAt, job.endAt)} · {job.venue}
+                        <p className="truncate text-sm font-semibold text-[#111827]">{job.title}</p>
+                        <p className="text-[12px] tabular-nums text-[#6b7280]">
+                          {formatMytDate(job.startAt)} · {formatMytTimeRange(job.startAt, job.endAt)}
                         </p>
-                        <p className="text-[13px] tabular-nums text-[#374151]">
-                          {job.acceptedCount} of {job.requiredWorkers} selected
-                          {job.pendingCount ? ` · ${job.pendingCount} pending` : ""}
-                        </p>
+                        <div className="mt-1 flex items-center gap-2">
+                          <StatusPill status={job.status} />
+                          {job.pendingCount ? <span className="text-[12px] font-medium text-[#b45309]">{job.pendingCount} pending</span> : null}
+                        </div>
                       </div>
-                      <StatusPill status={job.status} />
                     </Link>
                   </li>
                 ))}
@@ -65,6 +147,13 @@ export function EmployerDashboard({ data, companyName }: { data: EmployerDashboa
             ) : (
               <EmptyLine>No upcoming shifts. Post one to start receiving applicants.</EmptyLine>
             )}
+            {data.upcomingJobs.length ? (
+              <p className="mt-3 flex flex-wrap gap-4 text-[12px] text-[#6b7280]">
+                <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#1d4ed8]" />Selected</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#fcd34d]" />Pending decision</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#f3f4f6]" />Open seat</span>
+              </p>
+            ) : null}
           </Panel>
 
           <Panel title="Pending attendance verification">
@@ -72,6 +161,9 @@ export function EmployerDashboard({ data, companyName }: { data: EmployerDashboa
               <ul className="divide-y divide-[#e5e7eb]">
                 {data.pendingVerifications.map((item) => (
                   <li key={item.attendanceId} className="flex flex-wrap items-center gap-3 py-3">
+                    <span className="grid h-9 w-9 place-items-center rounded-full bg-[#fef3c7] text-[13px] font-bold text-[#b45309]">
+                      {item.workerName.charAt(0)}
+                    </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-[#111827]">{item.workerName}</p>
                       <p className="text-[13px] tabular-nums text-[#6b7280]">
@@ -79,10 +171,7 @@ export function EmployerDashboard({ data, companyName }: { data: EmployerDashboa
                         {item.checkOutAt ? ` · checked out ${formatMytDate(item.checkOutAt)} ${formatMytTime(item.checkOutAt)}` : ""}
                       </p>
                     </div>
-                    <Link
-                      href={`/employer/jobs/${item.jobId}/attendance`}
-                      className="inline-flex min-h-[44px] items-center rounded-full border border-[#e5e7eb] px-4 text-sm font-medium text-[#111827] hover:bg-[#f3f4f6]"
-                    >
+                    <Link href={`/employer/jobs/${item.jobId}/attendance`} className="inline-flex min-h-[44px] items-center rounded-full bg-[#09090b] px-4 text-sm font-semibold text-white">
                       Verify
                     </Link>
                   </li>
@@ -95,29 +184,21 @@ export function EmployerDashboard({ data, companyName }: { data: EmployerDashboa
         </div>
 
         <aside className="space-y-4">
-          <Panel title="Recent worker reviews" href="/reviews">
+          <Panel title="How workers rate you" href="/reviews">
+            <HBarList
+              ariaLabel="Ratings received from workers by star"
+              rows={data.ratingDistribution.map((row) => ({ label: `${row.stars} ★`, value: row.count }))}
+            />
             {data.recentReviews.length ? (
-              <div className="space-y-3">
-                {data.recentReviews.map((review) => (
+              <div className="mt-4 space-y-3">
+                {data.recentReviews.slice(0, 2).map((review) => (
                   <ReviewCard key={review.id} review={review} />
                 ))}
               </div>
             ) : (
-              <EmptyLine>Reviews from workers about your shifts will appear here.</EmptyLine>
+              <p className="mt-3 text-[12px] text-[#9ca3af]">Worker reviews appear after their first checked-out shift.</p>
             )}
           </Panel>
-          {stats.pendingApplications ? (
-            <Link
-              href="/employer/jobs"
-              className="flex items-center justify-between rounded-[20px] bg-[#09090b] p-5 text-white"
-            >
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/50">Applicants</p>
-                <p className="mt-1 font-heading text-lg font-semibold">{stats.pendingApplications} awaiting decision</p>
-              </div>
-              <span className="text-sm font-semibold text-[#a5b4fc]">Review</span>
-            </Link>
-          ) : null}
         </aside>
       </div>
     </main>

@@ -9,6 +9,8 @@ import { apiClient, ApiClientError } from "@/frontend/lib/api-client";
 import { StatusPill } from "@/frontend/components/marketplace/StatusPill";
 import { formatMytDate, formatMytTimeRange, formatPay } from "@/frontend/components/marketplace/format";
 import { isReviewUnlocked } from "@/shared/lib/review-rules";
+import { LifecycleStepper } from "@/frontend/components/viz/LifecycleStepper";
+import { SegmentBar } from "@/frontend/components/viz/SegmentBar";
 import type { WorkerApplicationDto } from "@/shared/validations/job";
 
 const TABS = [
@@ -43,8 +45,32 @@ export function ApplicationsList({ applications }: { applications: WorkerApplica
     }
   }
 
+  const countOf = (status: string) => applications.filter((app) => app.status === status).length;
+
   return (
     <div>
+      {applications.length ? (
+        <section className="mb-5 rounded-2xl border border-[#e5e7eb] p-4 sm:p-5">
+          <div className="mb-3 flex items-baseline justify-between">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">Your applications at a glance</p>
+            <p className="text-[13px] text-[#6b7280]">
+              <span className="font-heading text-lg font-bold tabular-nums text-[#09090b]">
+                {applications.length ? Math.round((countOf("ACCEPTED") / applications.length) * 100) : 0}%
+              </span>{" "}
+              selected
+            </p>
+          </div>
+          <SegmentBar
+            ariaLabel="Applications by status"
+            segments={[
+              { label: "Selected", count: countOf("ACCEPTED"), tone: "verified" },
+              { label: "Pending", count: countOf("PENDING"), tone: "pending" },
+              { label: "Not selected", count: countOf("REJECTED"), tone: "neutral" },
+              { label: "Withdrawn", count: countOf("WITHDRAWN"), tone: "ink" },
+            ]}
+          />
+        </section>
+      ) : null}
       <div role="tablist" className="-mx-1 flex gap-1 overflow-x-auto pb-1">
         {TABS.map((item) => {
           const count =
@@ -99,6 +125,9 @@ export function ApplicationsList({ applications }: { applications: WorkerApplica
                   <p className="text-[13px] text-[#6b7280]">{app.job.venue}</p>
                 </div>
                 <StatusPill status={app.status} />
+              </div>
+              <div className="mt-3 max-w-md">
+                <LifecycleStepper status={app.status} attendanceStatus={app.attendanceStatus} />
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {app.status === "ACCEPTED" ? (

@@ -5,6 +5,10 @@ import { Lock, MessageSquareText, Star } from "lucide-react";
 import { ReviewCard } from "@/frontend/components/reviews/ReviewCard";
 import { ReviewModal } from "@/frontend/components/reviews/ReviewModal";
 import { StatusPill } from "@/frontend/components/marketplace/StatusPill";
+import { HBarList } from "@/frontend/components/viz/HBarList";
+import { RingGauge } from "@/frontend/components/viz/RingGauge";
+import { countEndorsements } from "@/shared/lib/review-rules";
+import { ratingDistribution } from "@/shared/lib/viz-math";
 import { formatMytDate, formatMytTimeRange } from "@/frontend/components/marketplace/format";
 import type { ReviewInboxDto, ReviewTaskDto } from "@/shared/validations/review";
 
@@ -26,6 +30,7 @@ export function ReviewsWorkspace({
   const [active, setActive] = useState<ReviewTaskDto | null>(initialTask);
 
   const todo = inbox.tasks.filter((task) => !task.myReview);
+  const topTags = countEndorsements(inbox.received.map((r) => r.tags)).slice(0, 4);
   const given = inbox.tasks.filter((task) => task.myReview);
   const tabs: { key: Tab; label: string; count: number }[] = [
     { key: "todo", label: "To review", count: inbox.summary.toReview },
@@ -35,18 +40,44 @@ export function ReviewsWorkspace({
 
   return (
     <div>
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          ["To review", inbox.summary.toReview.toString()],
-          ["Given", inbox.summary.given.toString()],
-          ["Avg. received", inbox.summary.averageReceived !== null ? inbox.summary.averageReceived.toFixed(1) : "—"],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-2xl border border-[#e5e7eb] p-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">{label}</p>
-            <p className="mt-1 font-heading text-2xl font-bold tabular-nums text-[#09090b]">{value}</p>
-          </div>
-        ))}
-      </div>
+      <section className="grid gap-4 rounded-[20px] border border-[#e5e7eb] p-5 sm:grid-cols-[auto_1fr_1fr] sm:items-center">
+        <div className="flex items-center gap-4">
+          <RingGauge
+            parts={[{ value: (inbox.summary.averageReceived ?? 0) / 5, color: "#f59e0b" }]}
+            center={inbox.summary.averageReceived !== null ? inbox.summary.averageReceived.toFixed(1) : "—"}
+            caption="received"
+            size={96}
+            label={`Average rating received ${inbox.summary.averageReceived ?? "none yet"} out of 5`}
+          />
+          <dl className="space-y-1.5 text-[13px]">
+            {[
+              ["To review", inbox.summary.toReview],
+              ["Given", inbox.summary.given],
+              ["Received", inbox.summary.received],
+            ].map(([label, value]) => (
+              <div key={label} className="flex items-baseline gap-2">
+                <dd className="w-6 text-right font-heading text-base font-bold tabular-nums text-[#09090b]">{value}</dd>
+                <dt className="text-[#6b7280]">{label}</dt>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">Rating breakdown</p>
+          <HBarList
+            ariaLabel="Ratings received by star"
+            rows={ratingDistribution(inbox.received.map((r) => r.rating)).map((row) => ({ label: `${row.stars} ★`, value: row.count }))}
+          />
+        </div>
+        <div>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">Top endorsements</p>
+          {topTags.length ? (
+            <HBarList ariaLabel="Most frequent endorsements received" rows={topTags.map((t) => ({ label: t.tag, value: t.count, display: `×${t.count}` }))} />
+          ) : (
+            <p className="text-[13px] text-[#9ca3af]">Endorsement tags you receive will rank here.</p>
+          )}
+        </div>
+      </section>
 
       <div role="tablist" className="mt-6 flex gap-1 overflow-x-auto">
         {tabs.map((item) => (

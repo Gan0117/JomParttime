@@ -43,11 +43,36 @@ export function JobCard({ job, href }: { job: JobSummaryDto; href: string }) {
         </div>
       </dl>
 
-      <div className="mt-auto flex items-center gap-1.5 pt-4 text-xs text-[#6b7280]">
-        <Users className="h-3.5 w-3.5" />
-        <span className="tabular-nums">
-          {spotsLeft > 0 ? `${spotsLeft} of ${job.requiredWorkers} spots left` : "All spots filled"}
-        </span>
+      <div className="mt-auto pt-4">
+        <div className="flex items-center justify-between gap-2 text-xs text-[#6b7280]">
+          <span className="inline-flex items-center gap-1.5">
+            <Users className="h-3.5 w-3.5" />
+            <span className="tabular-nums">
+              {spotsLeft > 0 ? `${spotsLeft} of ${job.requiredWorkers} spots left` : "All spots filled"}
+            </span>
+          </span>
+          {spotsLeft > 0 && spotsLeft <= Math.ceil(job.requiredWorkers / 4) ? (
+            <span className="font-semibold text-[#b45309]">Filling fast</span>
+          ) : null}
+        </div>
+        <div
+          className="mt-2 flex gap-[2px]"
+          role="img"
+          aria-label={`${job.acceptedCount} of ${job.requiredWorkers} seats filled`}
+        >
+          {job.requiredWorkers <= 16 ? (
+            Array.from({ length: job.requiredWorkers }, (_, i) => (
+              <span key={i} className={`h-1.5 flex-1 rounded-full ${i < job.acceptedCount ? "bg-[#1d4ed8]" : "bg-[#e5e7eb]"}`} />
+            ))
+          ) : (
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e5e7eb]">
+              <span
+                className="block h-full rounded-full bg-[#1d4ed8]"
+                style={{ width: `${Math.min(job.acceptedCount / job.requiredWorkers, 1) * 100}%` }}
+              />
+            </span>
+          )}
+        </div>
       </div>
     </Link>
   );

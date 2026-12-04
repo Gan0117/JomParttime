@@ -3,6 +3,7 @@ import { AuthError, type CurrentUser } from "@/backend/auth/session";
 import { prisma } from "@/backend/db/prisma";
 import { averageRating, countEndorsements } from "@/shared/lib/review-rules";
 import { countCategories, getPassportCompletion, sumVerifiedHours } from "@/shared/lib/passport-rules";
+import { bucketByMonth, ratingDistribution } from "@/shared/lib/viz-math";
 import type {
   MyPassportDto,
   PublicPassportDto,
@@ -11,6 +12,7 @@ import type {
 
 const HISTORY_LIMIT = 20;
 const REVIEW_LIMIT = 6;
+const NETWORK_LIMIT = 200;
 
 export function publicPassportPath(token: string): string {
   return `/passport/public/${token}`;
@@ -107,6 +109,17 @@ async function buildPassport(workerProfileId: string): Promise<PublicPassportDto
       jobTitle: review.application.job.title,
       companyName: review.application.job.employer.companyName,
       shiftDate: review.application.job.startAt.toISOString(),
+    })),
+    monthlyHours: bucketByMonth(
+      history.map((item) => ({ date: new Date(item.shiftDate), value: item.hours ?? 0 })),
+      new Date()
+    ),
+    ratingDistribution: ratingDistribution(reviews.map((review) => review.rating)),
+    networkShifts: history.slice(0, NETWORK_LIMIT).map(({ jobTitle, companyName, category, hours }) => ({
+      jobTitle,
+      companyName,
+      category,
+      hours,
     })),
   };
 }

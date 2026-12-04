@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { EndorsementCount } from "@/shared/lib/review-rules";
 import type { CategoryCount, PassportCompletion } from "@/shared/lib/passport-rules";
+import type { MonthBucket } from "@/shared/lib/viz-math";
 
 /**
  * Public Work Passport schemas & DTOs (P2-T4).
@@ -54,6 +55,12 @@ export interface PublicPassportDto {
   categories: CategoryCount[];
   history: PassportHistoryItem[];
   recentReviews: PassportReviewItem[];
+  /** Verified hours per month (MYT), last 6 months, oldest first. */
+  monthlyHours: MonthBucket[];
+  /** Published employer ratings per star, 5 → 1. */
+  ratingDistribution: Array<{ stars: number; count: number }>;
+  /** Every verified shift (public fields only) for the experience network. */
+  networkShifts: Array<Pick<PassportHistoryItem, "jobTitle" | "companyName" | "category" | "hours">>;
 }
 
 export interface MyPassportDto extends PublicPassportDto {
