@@ -7,9 +7,11 @@ import type {
 } from "@/shared/validations/capture";
 
 export type TelegramCommand =
+  | { type: "LINK_EMPLOYER"; employerProfileId: string }
   | { type: "LINK"; token: string }
   | { type: "START_NO_TOKEN" }
   | { type: "UNLINK" }
+  | { type: "ROSTER" }
   | { type: "MESSAGE"; text: string };
 
 export function parseTelegramCommand(rawText: string): TelegramCommand {
@@ -24,6 +26,12 @@ export function parseTelegramCommand(rawText: string): TelegramCommand {
   if (startOrLinkMatch) {
     const token = startOrLinkMatch[1]?.trim();
     if (token) {
+      if (token.startsWith("emp_") && token.length > 4) {
+        return {
+          type: "LINK_EMPLOYER",
+          employerProfileId: token.slice(4),
+        };
+      }
       return { type: "LINK", token };
     }
     return { type: "START_NO_TOKEN" };
@@ -33,11 +41,30 @@ export function parseTelegramCommand(rawText: string): TelegramCommand {
     return { type: "UNLINK" };
   }
 
+  if (/^\/(?:roster|shifts)(?:@[A-Za-z0-9_]+)?$/i.test(trimmed)) {
+    return { type: "ROSTER" };
+  }
+
   return { type: "MESSAGE", text: trimmed };
 }
 
 export function canUseTelegramInlineUrl(appUrl: string): boolean {
   return appUrl.trim().toLowerCase().startsWith("https://");
+}
+
+export function parseRequiredWorkersFromText(text?: string | null): number {
+  const raw = text?.trim();
+  if (!raw) return 1;
+
+  const match = raw.match(
+    /(?:need|looking\s+for|require|hiring|cari|nak)\s+(\d{1,3})\s*(?:pax|crew|staff|workers?|promoters?|ushers?|orang|people)?\b|\b(\d{1,3})\s*(?:pax|crew|workers?|promoters?|ushers?|orang)\b/i
+  );
+  const numStr = match?.[1] ?? match?.[2];
+  if (!numStr) return 1;
+
+  const num = Number(numStr);
+  if (!Number.isInteger(num) || num < 1) return 1;
+  return Math.min(num, 500);
 }
 
 export function formatTelegramCaptureReply({
@@ -133,4 +160,113 @@ export function formatTelegramCaptureReply({
   }
 
   return lines.join("\n");
+}
+
+export function formatEmployerDraftReply({
+  jobCount,
+  title,
+  dates,
+  startTime,
+  endTime,
+  venue,
+  payLabel,
+  requiredWorkers,
+  defaultedDateTime,
+  botPageUrl,
+}: {
+  jobCount: number;
+  title: string;
+  dates: string[];
+  startTime: string;
+  endTime: string;
+  venue: string;
+  payLabel: string | null;
+  requiredWorkers: number;
+  defaultedDateTime: boolean;
+  botPageUrl: string;
+}): string {
+  const dateLine =
+    dates.length > 1
+      ? `${dates[0]} to ${dates[dates.length - 1]} (${dates.length} days)`
+      : dates[0] ?? "Defaulted";
+
+  const lines = [
+    `📝 Draft Shift${jobCount > 1 ? "s" : ""} Created (${jobCount}) — Pending Employer Approval`,
+    `• Role: ${title}`,
+    `• Date${dates.length > 1 ? "s" : ""}: ${dateLine}`,
+    `• Time: ${startTime}–${endTime} MYT${dates.length > 1 ? " (daily)" : ""}`,
+    `• Venue: ${venue}`,
+    `• Pay: ${payLabel ?? "Not specified"}`,
+    `• Crew Needed: ${requiredWorkers} pax`,
+    `• Status: DRAFT (not published to marketplace yet)`,
+  ];
+
+  if (defaultedDateTime) {
+    lines.push("⚠️ Date/time defaulted — please edit before publishing.");
+  }
+
+  if (!canUseTelegramInlineUrl(botPageUrl)) {
+    lines.push(`Review, Edit & Publish: ${botPageUrl}`);
+  }
+
+  return lines.join("\n");
+}
+
+export function formatEmployerRosterReply(
+  jobs: Array<{
+    title: string;
+    venue: string;
+    startAt: Date;
+    endAt: Date;
+    hourlyRate: number | null;
+    totalPayment: number | null;
+    currency: string;
+    status: string;
+    confirmedWorkers: Array<{ workerName: string; attendanceStatus: string }>;
+  }>
+): string {
+  if (jobs.length === 0) {
+    return "📋 No upcoming OPEN or DRAFT shifts found.";
+  }
+
+  const sections = jobs.map((job, idx) => {
+    const dateStr = job.startAt.toLocaleDateString("en-MY", {
+      timeZone: "Asia/Kuala_Lumpur",
+      day: "numeric",
+      month: "short",
+    });
+    const startStr = job.startAt.toLocaleTimeString("en-MY", {
+      timeZone: "Asia/Kuala_Lumpur",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+    const endStr = job.endAt.toLocaleTimeString("en-MY", {
+      timeZone: "Asia/Kuala_Lumpur",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+    const payStr =
+      job.hourlyRate !== null
+        ? `${job.currency} ${job.hourlyRate}/hr`
+        : job.totalPayment !== null
+          ? `${job.currency} ${job.totalPayment}`
+          : "Pay TBD";
+
+    const workerLines =
+      job.confirmedWorkers.length > 0
+        ? job.confirmedWorkers
+            .map((w) => `  • ${w.workerName} (${w.attendanceStatus})`)
+            .join("\n")
+        : "  • No confirmed workers yet";
+
+    return [
+      `${idx + 1}. [${job.status}] ${job.title}`,
+      `   ${dateStr} · ${startStr}–${endStr} MYT · ${job.venue} · ${payStr}`,
+      workerLines,
+    ].join("\n");
+  });
+
+  return `📋 Upcoming Shifts & Crew Roster\n\n${sections.join("\n\n")}`;
 }

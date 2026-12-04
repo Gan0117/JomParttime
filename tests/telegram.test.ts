@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   canUseTelegramInlineUrl,
+  formatEmployerDraftReply,
   formatTelegramCaptureReply,
+  parseRequiredWorkersFromText,
   parseTelegramCommand,
 } from "@/shared/lib/telegram-utils";
 
@@ -184,5 +186,42 @@ describe("Telegram Bot Command & Reply Helpers", () => {
     assert.ok(reply.includes("7 Shifts Captured (Pending Confirmation)"));
     assert.ok(reply.includes("MYR 900 total"));
     assert.ok(!reply.includes("MYR 900/day"));
+  });
+
+  it("parses employer link (/start emp_<id>) and /roster or /shifts commands", () => {
+    assert.deepEqual(parseTelegramCommand("/start emp_clx123"), {
+      type: "LINK_EMPLOYER",
+      employerProfileId: "clx123",
+    });
+    assert.deepEqual(parseTelegramCommand("/link@JomParttimeBot emp_abc99"), {
+      type: "LINK_EMPLOYER",
+      employerProfileId: "abc99",
+    });
+    assert.deepEqual(parseTelegramCommand("/roster"), { type: "ROSTER" });
+    assert.deepEqual(parseTelegramCommand("/shifts"), { type: "ROSTER" });
+    assert.equal(
+      parseRequiredWorkersFromText("Need 5 event crew 15-17 Dec @Sunway"),
+      5
+    );
+  });
+
+  it("formats employer draft reply explicitly as DRAFT pending employer approval", () => {
+    const reply = formatEmployerDraftReply({
+      jobCount: 3,
+      title: "Event Crew",
+      dates: ["2026-12-15", "2026-12-16", "2026-12-17"],
+      startTime: "10:00",
+      endTime: "20:00",
+      venue: "Sunway Pyramid",
+      payLabel: "MYR 15/hr",
+      requiredWorkers: 5,
+      defaultedDateTime: false,
+      botPageUrl: "https://jom-parttime.vercel.app/bot",
+    });
+
+    assert.ok(reply.includes("Pending Employer Approval"));
+    assert.ok(reply.includes("DRAFT"));
+    assert.ok(reply.includes("5 pax"));
+    assert.ok(reply.includes("MYR 15/hr"));
   });
 });

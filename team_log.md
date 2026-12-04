@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-04 22:36 MYT  
-**Current Sprint / Phase:** P1 UX Upgrade — Grouped Multi-Day Captures & Inline Edit (`feat/p1-bot-batch-edit-ux` → `main`)  
+**Last updated:** 2026-12-04 22:51 MYT  
+**Current Sprint / Phase:** P1 Enhancement — Employer / PIC Mode for `@JomParttimeBot` & `/bot` (`feat/p1-employer-telegram-bot` → `main`)  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -41,6 +41,12 @@
 - **Supabase Dashboard:** Ensure email confirmation is disabled for MVP and private Storage buckets `comcards` and `attendance` are created.
 
 ## 5. API, Schema & Environment Changes
+- **Employer / PIC Bot APIs & Schema (P1 Enhancement):**
+  - `prisma/schema.prisma`: Added `telegramChatId String? @unique` on `EmployerProfile` + migration `20261204144900_add_employer_telegram_chat_id`.
+  - `GET` & `POST /api/bot/employer`: Employer bot drafts/roster & Telegram link status; extracts pasted job posts into `Job` (`status: "DRAFT"` only, never auto-`OPEN`).
+  - `PATCH` & `DELETE /api/bot/employer/[id]`: Edit draft fields, `publish` (`DRAFT` → `OPEN`), `cancel` (`CANCELLED`), or delete a `DRAFT` job (strict `EMPLOYER` role + ownership check).
+  - `DELETE /api/bot/employer/telegram`: Unlinks `EmployerProfile.telegramChatId`.
+  - `POST /api/webhooks/telegram`: Extended with `/start emp_<employerProfileId>`, `/link emp_<id>`, `/roster`, `/shifts`, and Employer message → `DRAFT` `Job` creation.
 - **Telegram Bot Webhook APIs (P1 Enhancement):**
   - `POST /api/webhooks/telegram`: Verifies `x-telegram-bot-api-secret-token` (when `TELEGRAM_WEBHOOK_SECRET` is set), links/unlinks via `/start <token>`, `/link <token>`, `/unlink`, and captures forwarded job messages via ILMU AI + conflict/change detection into `JobCapture(source: "TELEGRAM", commitmentStatus: "PENDING_CONFIRMATION")`.
   - `GET` & `DELETE /api/profile/worker/telegram`: Worker connection status, deep link, `/start <token>` fallback, and unlink.
@@ -75,6 +81,14 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-04 22:51 MYT — P1 / Antigravity — Employer / PIC Mode for `@JomParttimeBot` & `/bot`
+- **Branch:** `feat/p1-employer-telegram-bot` → `main`
+- **Implemented:** Added `EmployerProfile.telegramChatId` (`@unique`) + Prisma migration `20261204144900_add_employer_telegram_chat_id`; created `shared/validations/employer-bot.ts` and `backend/services/employer-bot.service.ts`; extended `shared/lib/telegram-utils.ts` and `backend/services/telegram.service.ts` for `/start emp_<id>`, `/link emp_<id>`, `/roster`, `/shifts`, single-role `telegramChatId` enforcement, and Employer message → `Job` (`status: "DRAFT"` only); added `/api/bot/employer`, `/api/bot/employer/[id]`, and `/api/bot/employer/telegram`; built `EmployerBotWorkspace.tsx` and `EmployerJobEditDialog.tsx` and wired role-aware `app/bot/page.tsx`; added unit tests in `tests/telegram.test.ts`.
+- **Files Created:** `prisma/migrations/20261204144900_add_employer_telegram_chat_id/migration.sql`, `shared/validations/employer-bot.ts`, `backend/services/employer-bot.service.ts`, `app/api/bot/employer/route.ts`, `app/api/bot/employer/[id]/route.ts`, `app/api/bot/employer/telegram/route.ts`, `frontend/components/bot/EmployerBotWorkspace.tsx`, `frontend/components/bot/EmployerJobEditDialog.tsx`.
+- **Files Modified:** `prisma/schema.prisma`, `shared/lib/telegram-utils.ts`, `backend/services/telegram.service.ts`, `app/bot/page.tsx`, `tests/telegram.test.ts`, `team_log.md`.
+- **API / Schema / Env Changes:** Added `EmployerProfile.telegramChatId` + `/api/bot/employer*` routes and extended `/api/webhooks/telegram`.
+- **Validation:** `npm test` (33/33 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-04 22:36 MYT — P1 / Antigravity — Grouped Multi-Day Captures & Inline Edit on `/bot`
 - **Branch:** `feat/p1-bot-batch-edit-ux` → `main`
