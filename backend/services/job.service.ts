@@ -271,7 +271,7 @@ export async function listWorkerApplications(user: CurrentUser): Promise<WorkerA
     where: { workerId: worker.id },
     include: {
       job: { include: summaryInclude },
-      attendance: { select: { status: true } },
+      attendance: { select: { id: true, status: true } },
     },
     orderBy: { appliedAt: "desc" },
   });
@@ -281,6 +281,7 @@ export async function listWorkerApplications(user: CurrentUser): Promise<WorkerA
     status: app.status,
     appliedAt: app.appliedAt.toISOString(),
     attendanceStatus: app.attendance?.status ?? null,
+    attendanceId: app.attendance?.id ?? null,
     canWithdraw: canWorkerWithdraw(app.status, app.attendance?.status),
     job: toJobSummary(app.job),
   }));
@@ -439,7 +440,7 @@ export async function listJobApplicants(user: CurrentUser, jobId: string): Promi
     where: { jobId },
     include: {
       worker: { include: { user: { select: { fullName: true } } } },
-      attendance: { select: { status: true } },
+      attendance: { select: { id: true, status: true } },
     },
     orderBy: { appliedAt: "asc" },
   });
@@ -478,6 +479,7 @@ export async function listJobApplicants(user: CurrentUser, jobId: string): Promi
         status: app.status,
         appliedAt: app.appliedAt.toISOString(),
         attendanceStatus: app.attendance?.status ?? null,
+        attendanceId: app.attendance?.id ?? null,
         worker: {
           id: app.worker.id,
           fullName: app.worker.user.fullName,
@@ -512,7 +514,7 @@ export async function updateApplicationStatus(
     where: { id: applicationId },
     include: {
       job: { select: { id: true, employerId: true, status: true, startAt: true, endAt: true } },
-      attendance: { select: { status: true } },
+      attendance: { select: { id: true, status: true } },
     },
   });
   if (!application) throw new AuthError("NOT_FOUND", "Application not found.", 404);

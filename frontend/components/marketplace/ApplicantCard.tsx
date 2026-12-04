@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { FileText, IdCard, Loader2, MessageCircle, Star } from "lucide-react";
@@ -8,6 +9,7 @@ import { apiClient, ApiClientError } from "@/frontend/lib/api-client";
 import { ConflictBanner } from "@/frontend/components/marketplace/ConflictBanner";
 import { StatusPill } from "@/frontend/components/marketplace/StatusPill";
 import { formatMytDate } from "@/frontend/components/marketplace/format";
+import { isReviewUnlocked } from "@/shared/lib/review-rules";
 import type { ApplicantDto } from "@/shared/validations/job";
 
 export function ApplicantCard({ applicant, jobClosed }: { applicant: ApplicantDto; jobClosed: boolean }) {
@@ -104,6 +106,15 @@ export function ApplicantCard({ applicant, jobClosed }: { applicant: ApplicantDt
             {busy === "REJECTED" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {applicant.status === "ACCEPTED" ? "Unselect" : "Reject"}
           </button>
+        ) : null}
+        {applicant.attendanceId && isReviewUnlocked(applicant.attendanceStatus) ? (
+          <Link
+            href={`/reviews?attendance=${applicant.attendanceId}`}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#e5e7eb] px-4 text-sm font-medium text-[#b45309] hover:bg-[#f3f4f6]"
+          >
+            <Star className="h-4 w-4" />
+            Review worker
+          </Link>
         ) : null}
         {applicant.whatsappUrl ? (
           <a

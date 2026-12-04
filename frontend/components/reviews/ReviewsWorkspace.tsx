@@ -1,0 +1,146 @@
+"use client";
+
+import { useState } from "react";
+import { Lock, MessageSquareText, Star } from "lucide-react";
+import { ReviewCard } from "@/frontend/components/reviews/ReviewCard";
+import { ReviewModal } from "@/frontend/components/reviews/ReviewModal";
+import { StatusPill } from "@/frontend/components/marketplace/StatusPill";
+import { formatMytDate, formatMytTimeRange } from "@/frontend/components/marketplace/format";
+import type { ReviewInboxDto, ReviewTaskDto } from "@/shared/validations/review";
+
+type Tab = "todo" | "given" | "received";
+
+export function ReviewsWorkspace({
+  inbox,
+  role,
+  initialAttendanceId,
+}: {
+  inbox: ReviewInboxDto;
+  role: "WORKER" | "EMPLOYER";
+  initialAttendanceId?: string;
+}) {
+  const initialTask = initialAttendanceId
+    ? inbox.tasks.find((task) => task.attendanceId === initialAttendanceId && task.eligible) ?? null
+    : null;
+  const [tab, setTab] = useState<Tab>("todo");
+  const [active, setActive] = useState<ReviewTaskDto | null>(initialTask);
+
+  const todo = inbox.tasks.filter((task) => !task.myReview);
+  const given = inbox.tasks.filter((task) => task.myReview);
+  const tabs: { key: Tab; label: string; count: number }[] = [
+    { key: "todo", label: "To review", count: inbox.summary.toReview },
+    { key: "given", label: "Given", count: inbox.summary.given },
+    { key: "received", label: "Received", count: inbox.summary.received },
+  ];
+
+  return (
+    <div>
+      <div className="grid grid-cols-3 gap-3">
+        {[
+          ["To review", inbox.summary.toReview.toString()],
+          ["Given", inbox.summary.given.toString()],
+          ["Avg. received", inbox.summary.averageReceived !== null ? inbox.summary.averageReceived.toFixed(1) : "—"],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-2xl border border-[#e5e7eb] p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">{label}</p>
+            <p className="mt-1 font-heading text-2xl font-bold tabular-nums text-[#09090b]">{value}</p>
+          </div>
+        ))}
+      </div>
+
+      <div role="tablist" className="mt-6 flex gap-1 overflow-x-auto">
+        {tabs.map((item) => (
+          <button
+            key={item.key}
+            role="tab"
+            aria-selected={tab === item.key}
+            onClick={() => setTab(item.key)}
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium ${
+              tab === item.key ? "bg-[#09090b] text-white" : "border border-[#e5e7eb] text-[#374151] hover:bg-[#f3f4f6]"
+            }`}
+          >
+            {item.label}
+            <span className={`tabular-nums ${tab === item.key ? "text-white/70" : "text-[#9ca3af]"}`}>{item.count}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4">
+        {tab === "todo" ? (
+          todo.length ? (
+            <ul className="space-y-3">
+              {todo.map((task) => (
+                <li key={task.attendanceId} className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#e5e7eb] p-4 sm:p-5">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-heading text-base font-semibold text-[#111827]">{task.counterpartName}</p>
+                    <p className="text-sm text-[#374151]">{task.jobTitle}</p>
+                    <p className="text-[13px] tabular-nums text-[#6b7280]">
+                      {formatMytDate(task.shiftStartAt)} · {formatMytTimeRange(task.shiftStartAt, task.shiftEndAt)}
+                    </p>
+                  </div>
+                  <StatusPill status={task.attendanceStatus} />
+                  {task.eligible ? (
+                    <button
+                      type="button"
+                      onClick={() => setActive(task)}
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#09090b] px-4 text-sm font-semibold text-white"
+                    >
+                      <Star className="h-4 w-4" />
+                      Write review
+                    </button>
+                  ) : (
+                    <span className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#f3f4f6] px-4 text-sm font-medium text-[#9ca3af]">
+                      <Lock className="h-4 w-4" />
+                      {task.attendanceStatus === "FLAGGED_FOR_REVIEW" ? "Locked while flagged" : "Unlocks after check-out"}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState
+              text={
+                role === "WORKER"
+                  ? "Nothing to review. After you check out of a shift, you can review the employer here."
+                  : "Nothing to review. Once a worker checks out, you can review them here."
+              }
+            />
+          )
+        ) : null}
+
+        {tab === "given" ? (
+          given.length ? (
+            <div className="space-y-3">
+              {given.map((task) => (task.myReview ? <ReviewCard key={task.attendanceId} review={{ ...task.myReview, counterpartName: task.counterpartName }} /> : null))}
+            </div>
+          ) : (
+            <EmptyState text="You haven't submitted any reviews yet." />
+          )
+        ) : null}
+
+        {tab === "received" ? (
+          inbox.received.length ? (
+            <div className="space-y-3">
+              {inbox.received.map((review) => (
+                <ReviewCard key={review.id} review={review} />
+              ))}
+            </div>
+          ) : (
+            <EmptyState text="No reviews received yet." />
+          )
+        ) : null}
+      </div>
+
+      <ReviewModal task={active} open={active !== null} onOpenChange={(open) => !open && setActive(null)} />
+    </div>
+  );
+}
+
+function EmptyState({ text }: { text: string }) {
+  return (
+    <div className="rounded-[20px] border border-[#e5e7eb] p-10 text-center">
+      <MessageSquareText className="mx-auto h-8 w-8 text-[#9ca3af]" />
+      <p className="mt-3 text-sm text-[#6b7280]">{text}</p>
+    </div>
+  );
+}

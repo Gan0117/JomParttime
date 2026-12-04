@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
 **Last updated:** 2026-12-05 MYT  
-**Current Sprint / Phase:** P2-T2 Job Marketplace & Applicants (`feature/p2-marketplace`, stacked on `feature/p2-layout`, awaiting merge)  
+**Current Sprint / Phase:** P2-T3 Bidirectional Reviews (`feature/p2-reviews`, stacked on `feature/p2-marketplace` → `feature/p2-layout`, awaiting merge)  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -15,7 +15,7 @@
 | P1-M5: Live Camera Attendance & Watermark | P1 / Antigravity | `main` (merged from `feature/p1-attendance`) | Completed & Merged to `main` | Compulsory `getUserMedia` camera (no gallery fallback), `sharp`+SVG watermark + SHA-256, `/api/attendance/[id]/*` (unified `[id]` slug), `/attendance*`, `/employer/jobs/[id]/attendance`, 5/5 unit tests |
 | P2-T1: Global Layout & Landing Page | P2 / Claude Code | `feature/p2-layout` | Completed (awaiting merge to `main`) | Public landing `/`, role-aware `(dashboard)` shell (top nav + mobile tab bar + user menu/sign-out), minimal `/dashboard` home |
 | P2-T2: Job Marketplace & Applicants | P2 | `feature/p2-marketplace` | Completed (awaiting merge; merge `feature/p2-layout` first) | Employer profile, job CRUD, marketplace + filters, apply with conflict check, applicant review (Accept/Reject, wa.me, ComCard, Passport), worker applications tracker; 16 unit tests |
-| P2-T3: Bidirectional Reviews | P2 | `feature/p2-reviews` | Pending | Depends on Phase 0 + Attendance |
+| P2-T3: Bidirectional Reviews | P2 | `feature/p2-reviews` | Completed (awaiting merge; merge `feature/p2-marketplace` first) | `review.service.ts`, `/api/reviews*`, `/reviews` (To review / Given / Received + modal), review links on applicant and application cards; 10 unit tests |
 | P2-T4: Public Work Passport & Dashboards | P2 | `feature/p2-passport` | Pending | Depends on Phase 0 + Reviews |
 
 ## 2. Implemented Features
@@ -34,13 +34,19 @@
 - **P1-M5 Compulsory Live Camera Attendance & Watermarking:** Implemented `shared/lib/attendance-math.ts` (`calculateVerifiedHours`, `canTransitionAttendance`), `shared/validations/attendance.ts`, `backend/services/watermark.service.ts` (`sharp` + inline SVG overlay + SHA-256), `backend/services/attendance.service.ts`, `/api/attendance/*` (`runtime = "nodejs"` on check-in/out, verify, flag), `useCamera` / `useGeolocation` hooks (no gallery fallback), `/attendance`, `/attendance/[applicationId]`, `/employer/jobs/[id]/attendance` UI, and `tests/attendance.test.ts` (5/5 passing).
 
 ## 3. In Progress
-- P2-T1 (`feature/p2-layout`) and P2-T2 (`feature/p2-marketplace`, branched from p2-layout) complete, awaiting merge in that order. Next: P2-T3 Reviews.
+- P2-T1 (`feature/p2-layout`), P2-T2 (`feature/p2-marketplace`) and P2-T3 (`feature/p2-reviews`) complete, each branched from the previous one; merge in that order. Next: P2-T4 Passport & Dashboards.
 
 ## 4. Next / Pending Dependencies
 - **Live Environment:** `.env` / `.env.local` configured for Supabase PostgreSQL; initial migration `20261204095900_init`, `prisma/sql/check_constraints.sql`, and `prisma/seed.ts` applied. Ensure `ILMU_API_BASE_URL` and `ILMU_API_KEY` are set before P1-M2/M3.
 - **Supabase Dashboard:** Ensure email confirmation is disabled for MVP and private Storage buckets `comcards` and `attendance` are created.
 
 ## 5. API, Schema & Environment Changes
+- **Review APIs (P2-T3):**
+  - `GET /api/reviews`: Review inbox for the signed-in Worker or Employer: review tasks (one per attendance past `NOT_STARTED`, with `eligible` / `blockReason` / `myReview`), reviews received, summary counts.
+  - `POST /api/reviews`: Submit `{ attendanceId, direction, rating 1-5, tags[], comment? }`. Direction must match the caller's role; `authorUserId` always comes from the session. `409 REVIEW_LOCKED` unless attendance is `CHECKED_OUT` or `VERIFIED`; `409 DUPLICATE_REVIEW` on the `@@unique([attendanceId, direction])` constraint; `403` unless the caller owns the attendance (worker) or the job (employer).
+  - `GET /api/reviews/eligibility/[attendanceId]`: Can the caller review this shift, and why not.
+  - `GET /api/reviews/worker/[workerId]`, `GET /api/reviews/employer/[employerId]`: Published reviews received (signed-in users).
+  - `ApplicantDto` and `WorkerApplicationDto` gained `attendanceId: string | null`.
 - **Marketplace & Employer APIs (P2-T2):**
   - `GET/PUT /api/profile/employer`: Employer company/PIC profile (`EMPLOYER` only).
   - `GET /api/jobs` (any signed-in user; `q`, `location`, `category`, `date` (MYT day), `minRate` filters; `OPEN` + not-ended only) & `POST /api/jobs` (`EMPLOYER`; `publish: true` → `OPEN`, else `DRAFT`).
@@ -90,6 +96,18 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 MYT — P2 / Claude Code — P2-T3: Bidirectional Reviews & Endorsements
+- **Branch:** `feature/p2-reviews` (branched from `feature/p2-marketplace`)
+- **Implemented:** `review.service.ts` (ownership-checked eligibility, submit with role/direction match, unlock on `CHECKED_OUT`/`VERIFIED`, duplicate → 409, inbox of tasks/given/received, published-review listings), 4 review API route files, `/reviews` page for both roles (summary stats, To review / Given / Received tabs, locked state while not checked out or flagged, `?attendance=<id>` opens the modal), `ReviewModal` (1-5 stars, direction-specific endorsement tags, 500-character comment counter), "Review worker" link on `ApplicantCard` and "Review employer" link on `/applications` once unlocked.
+- **Files Created:** `shared/lib/review-rules.ts`, `shared/validations/review.ts`, `backend/services/review.service.ts`, `app/api/reviews/route.ts`, `app/api/reviews/eligibility/[attendanceId]/route.ts`, `app/api/reviews/worker/[workerId]/route.ts`, `app/api/reviews/employer/[employerId]/route.ts`, `app/(dashboard)/reviews/page.tsx`, `frontend/components/reviews/{StarRating,EndorsementTagPicker,ReviewModal,ReviewCard,ReviewsWorkspace}.tsx`, `tests/review-rules.test.ts`.
+- **Files Modified:** `shared/validations/job.ts` (P2 file, `attendanceId` on DTOs), `backend/services/job.service.ts`, `frontend/components/marketplace/{ApplicantCard,ApplicationsList}.tsx`, `team_log.md`.
+- **API / Schema / Env Changes:** See Section 5 (Review APIs). Zero Prisma schema changes.
+- **Validation:** `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm test` (59/59 passed, 10 new).
+- **Known Issues / Next Dependency:**
+  - `FLAGGED_FOR_REVIEW` keeps reviews locked until the PIC verifies the shift (follows the spec's unlock list).
+  - Reviews are immutable once submitted (no edit endpoint), and never trigger penalties.
+  - P1: please acknowledge the new shared files `shared/lib/review-rules.ts` and `shared/validations/review.ts`.
 
 ### 2026-12-05 MYT — P2 / Claude Code — P2-T2: Job Marketplace & Employer Applicant Management
 - **Branch:** `feature/p2-marketplace` (branched from `feature/p2-layout`)

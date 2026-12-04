@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Briefcase, Camera, Loader2 } from "lucide-react";
+import { Briefcase, Camera, Loader2, Star } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, ApiClientError } from "@/frontend/lib/api-client";
 import { StatusPill } from "@/frontend/components/marketplace/StatusPill";
 import { formatMytDate, formatMytTimeRange, formatPay } from "@/frontend/components/marketplace/format";
+import { isReviewUnlocked } from "@/shared/lib/review-rules";
 import type { WorkerApplicationDto } from "@/shared/validations/job";
 
 const TABS = [
@@ -107,6 +108,15 @@ export function ApplicationsList({ applications }: { applications: WorkerApplica
                   >
                     <Camera className="h-4 w-4" />
                     Check-In / Out
+                  </Link>
+                ) : null}
+                {app.attendanceId && isReviewUnlocked(app.attendanceStatus) ? (
+                  <Link
+                    href={`/reviews?attendance=${app.attendanceId}`}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#e5e7eb] px-4 text-sm font-medium text-[#b45309] hover:bg-[#f3f4f6]"
+                  >
+                    <Star className="h-4 w-4" />
+                    Review employer
                   </Link>
                 ) : null}
                 {app.canWithdraw ? (

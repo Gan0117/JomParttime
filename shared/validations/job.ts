@@ -149,6 +149,7 @@ export interface ApplicantDto {
   status: ApplicationStatusValue;
   appliedAt: string;
   attendanceStatus: string | null;
+  attendanceId: string | null;
   worker: {
     id: string;
     fullName: string;
@@ -171,6 +172,7 @@ export interface WorkerApplicationDto {
   status: ApplicationStatusValue;
   appliedAt: string;
   attendanceStatus: string | null;
+  attendanceId: string | null;
   canWithdraw: boolean;
   job: JobSummaryDto;
 }
