@@ -125,6 +125,14 @@ export const updateCaptureSchema = editableCaptureFieldsSchema;
 
 export const confirmCaptureSchema = editableCaptureFieldsSchema.optional();
 
+export const batchCaptureActionSchema = z.object({
+  ids: z.array(z.string().min(1)).min(1).max(20),
+  action: z.enum(["confirm", "cancel", "update", "update_and_confirm"]),
+  fields: editableCaptureFieldsSchema.optional(),
+});
+
+export type BatchCaptureActionInput = z.infer<typeof batchCaptureActionSchema>;
+
 export type JobCaptureSourceValue = z.infer<typeof jobCaptureSourceSchema>;
 export type CommitmentStatusValue = z.infer<typeof commitmentStatusSchema>;
 export type ExternalJobExtractionResult = z.infer<

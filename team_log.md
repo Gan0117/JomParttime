@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-04 22:21 MYT  
-**Current Sprint / Phase:** P1 Fix — Pay-Unit Accuracy (`fix/p1-pay-unit-accuracy` → `main`)  
+**Last updated:** 2026-12-04 22:36 MYT  
+**Current Sprint / Phase:** P1 UX Upgrade — Grouped Multi-Day Captures & Inline Edit (`feat/p1-bot-batch-edit-ux` → `main`)  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -75,6 +75,15 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-04 22:36 MYT — P1 / Antigravity — Grouped Multi-Day Captures & Inline Edit on `/bot`
+- **Branch:** `feat/p1-bot-batch-edit-ux` → `main`
+- **Implemented:** Added `batchCaptureActionSchema` (`shared/validations/capture.ts`), `groupCapturesForDisplay` (`shared/lib/capture-grouping.ts`, grouping by `extractedData.batchId` + 15s legacy fallback), `batchId` tagging in `capture.service.ts` & `telegram.service.ts`, `batchConfirmCaptures`/`batchCancelCaptures`/`batchUpdateCaptures` + `PATCH /api/captures/batch`, `CaptureEditDialog.tsx` (`Save Changes` & `Save & Confirm` with Sonner toasts), consolidated multi-day cards + expandable individual days in `ChatCaptureInput.tsx`, and 3 unit tests (`tests/capture-grouping.test.ts`).
+- **Files Created:** `shared/lib/capture-grouping.ts`, `app/api/captures/batch/route.ts`, `frontend/components/bot/CaptureEditDialog.tsx`, `tests/capture-grouping.test.ts`.
+- **Files Modified:** `shared/validations/capture.ts`, `backend/services/capture.service.ts`, `backend/services/telegram.service.ts`, `frontend/components/bot/ChatCaptureInput.tsx`, `team_log.md`.
+- **API / Schema / Env Changes:** Added `PATCH /api/captures/batch` (zero Prisma schema changes).
+- **Validation:** `npm test` (31/31 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
+- **Known Issues / Next Dependency:** `None`
 
 ### 2026-12-04 22:21 MYT — P1 / Antigravity — Pay-Unit Accuracy (`HOURLY` vs `DAILY` vs `TOTAL`)
 - **Branch:** `fix/p1-pay-unit-accuracy` → `main`

@@ -1,4 +1,5 @@
 import "server-only";
+import crypto from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { AuthError } from "@/backend/auth/session";
 import { prisma } from "@/backend/db/prisma";
@@ -236,7 +237,11 @@ export async function handleTelegramUpdate(
   }
 
   const dates = extraction ? expandExtractedJobDates(extraction) : [];
-  const extractedDataJson = (extraction ?? {}) as unknown as Prisma.InputJsonValue;
+  const batchId = dates.length > 1 ? crypto.randomUUID() : undefined;
+  const extractedDataJson = {
+    ...(extraction ?? {}),
+    ...(batchId ? { batchId } : {}),
+  } as unknown as Prisma.InputJsonValue;
 
   if (dates.length > 0) {
     for (const dateStr of dates) {
