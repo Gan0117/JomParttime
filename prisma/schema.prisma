@@ -116,9 +116,10 @@ model EmployerProfile {
   description String?
   industry    String?
   phone       String?
-  website     String?
-  logoUrl     String?
-  createdAt   DateTime @default(now())
+  website        String?
+  logoUrl        String?
+  telegramChatId String?  @unique
+  createdAt      DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)

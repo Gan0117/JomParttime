@@ -8,12 +8,18 @@ import {
   getMytReferenceTimestamp,
 } from "@/backend/services/capture.service";
 import {
+  createEmployerDraftJobsFromText,
+  listUpcomingRosterForEmployerProfile,
+} from "@/backend/services/employer-bot.service";
+import {
   detectScheduleChangeWithIlmu,
   extractExternalJobWithIlmu,
 } from "@/backend/services/ilmu.service";
 import { expandExtractedJobDates } from "@/shared/lib/capture-dates";
 import {
   canUseTelegramInlineUrl,
+  formatEmployerDraftReply,
+  formatEmployerRosterReply,
   formatTelegramCaptureReply,
   parseTelegramCommand,
 } from "@/shared/lib/telegram-utils";
@@ -169,6 +175,38 @@ export async function handleTelegramUpdate(
     return { handled: true, action: "START_NO_TOKEN" };
   }
 
+  if (command.type === "LINK_EMPLOYER") {
+    const employer = await prisma.employerProfile.findUnique({
+      where: { id: command.employerProfileId },
+      select: { id: true },
+    });
+
+    if (!employer) {
+      await sendTelegramMessage(
+        chatIdStr,
+        `Invalid or expired employer link token. Please open ${botPageUrl} and click "Open Telegram Bot".`
+      );
+      return { handled: true, action: "LINK_EMPLOYER_INVALID" };
+    }
+
+    // Prevent a single chatId from being linked to both Worker and Employer
+    await prisma.workerProfile.updateMany({
+      where: { telegramChatId: chatIdStr },
+      data: { telegramChatId: null },
+    });
+
+    await prisma.employerProfile.update({
+      where: { id: employer.id },
+      data: { telegramChatId: chatIdStr },
+    });
+
+    await sendTelegramMessage(
+      chatIdStr,
+      "✅ Connected to JomParttime (Employer / PIC Mode)! Send any shift blast to draft a job, or send /roster to view your upcoming crew."
+    );
+    return { handled: true, action: "LINKED_EMPLOYER" };
+  }
+
   if (command.type === "LINK") {
     const worker = await prisma.workerProfile.findUnique({
       where: { passportToken: command.token },
@@ -183,6 +221,12 @@ export async function handleTelegramUpdate(
       return { handled: true, action: "LINK_INVALID" };
     }
 
+    // Prevent a single chatId from being linked to both Worker and Employer
+    await prisma.employerProfile.updateMany({
+      where: { telegramChatId: chatIdStr },
+      data: { telegramChatId: null },
+    });
+
     await prisma.workerProfile.update({
       where: { id: worker.id },
       data: { telegramChatId: chatIdStr },
@@ -196,10 +240,16 @@ export async function handleTelegramUpdate(
   }
 
   if (command.type === "UNLINK") {
-    await prisma.workerProfile.updateMany({
-      where: { telegramChatId: chatIdStr },
-      data: { telegramChatId: null },
-    });
+    await Promise.all([
+      prisma.workerProfile.updateMany({
+        where: { telegramChatId: chatIdStr },
+        data: { telegramChatId: null },
+      }),
+      prisma.employerProfile.updateMany({
+        where: { telegramChatId: chatIdStr },
+        data: { telegramChatId: null },
+      }),
+    ]);
 
     await sendTelegramMessage(
       chatIdStr,
@@ -208,13 +258,66 @@ export async function handleTelegramUpdate(
     return { handled: true, action: "UNLINKED" };
   }
 
-  // Automated Job Message Capture
+  if (command.type === "ROSTER") {
+    const employer = await prisma.employerProfile.findUnique({
+      where: { telegramChatId: chatIdStr },
+      select: { id: true },
+    });
+
+    if (!employer) {
+      await sendTelegramMessage(
+        chatIdStr,
+        `The /roster command is for linked Employer / PIC accounts. Link your employer account at ${botPageUrl}.`
+      );
+      return { handled: true, action: "ROSTER_UNLINKED" };
+    }
+
+    const rosterJobs = await listUpcomingRosterForEmployerProfile(employer.id);
+    const rosterReply = formatEmployerRosterReply(rosterJobs);
+    await sendTelegramMessage(chatIdStr, rosterReply, {
+      text: "Open Employer Bot Dashboard",
+      url: botPageUrl,
+    });
+    return { handled: true, action: "ROSTER_SENT" };
+  }
+
+  // Automated Job Message Capture (Worker OR Employer)
   const worker = await prisma.workerProfile.findUnique({
     where: { telegramChatId: chatIdStr },
     select: { id: true },
   });
 
   if (!worker) {
+    const employer = await prisma.employerProfile.findUnique({
+      where: { telegramChatId: chatIdStr },
+      select: { id: true },
+    });
+
+    if (employer) {
+      const drafted = await createEmployerDraftJobsFromText(
+        employer.id,
+        command.text
+      );
+      const replyText = formatEmployerDraftReply({
+        jobCount: drafted.jobs.length,
+        title: drafted.summary.title,
+        dates: drafted.summary.dates,
+        startTime: drafted.summary.startTime,
+        endTime: drafted.summary.endTime,
+        venue: drafted.summary.venue,
+        payLabel: drafted.summary.payLabel,
+        requiredWorkers: drafted.summary.requiredWorkers,
+        defaultedDateTime: drafted.summary.defaultedDateTime,
+        botPageUrl,
+      });
+
+      await sendTelegramMessage(chatIdStr, replyText, {
+        text: "Review, Edit & Publish in JomParttime",
+        url: botPageUrl,
+      });
+      return { handled: true, action: "EMPLOYER_DRAFT_CREATED" };
+    }
+
     await sendTelegramMessage(
       chatIdStr,
       `Your Telegram is not linked to JomParttime yet. Open ${botPageUrl} and click "Connect Telegram" first.`
