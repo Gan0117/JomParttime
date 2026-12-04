@@ -73,6 +73,15 @@
 
 ## 7. Implementation History (Chronological Log)
 
+### 2026-12-04 20:05 MYT — P1 / Antigravity — Seed Supabase Auth Demo Accounts & Update `README.md`
+- **Branch:** `main`
+- **Implemented:** Extended `prisma/seed.ts` to provision/update Supabase Auth demo accounts (`worker@jomparttime.my` / `worker123`, `employer@jomparttime.my` / `employer123`) alongside Prisma profiles and 3 Malaysian shifts; documented demo credentials and local setup in `README.md`.
+- **Files Created:** `None`
+- **Files Modified:** `prisma/seed.ts`, `README.md`, `team_log.md`.
+- **API / Schema / Env Changes:** `None`
+- **Validation:** `npx prisma db seed` (exit 0), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0).
+- **Known Issues / Next Dependency:** Note: `NEXT_PUBLIC_SUPABASE_URL` in `.env`/`.env.local` should be the origin (`https://<project-ref>.supabase.co`) without `/rest/v1/` so Next.js auth routes also resolve cleanly.
+
 ### 2026-12-04 18:41 MYT — P1 / Antigravity — Unify `/api/attendance/[id]/*` Slug & Merge P1-M5 to `main`
 - **Branch:** `feature/p1-attendance` → `main`
 - **Implemented:** Unified sibling dynamic route segments under `app/api/attendance/` to `[id]` (`[id]/route.ts`, `[id]/check-in/route.ts`, `[id]/check-out/route.ts`, `[id]/verify/route.ts`, `[id]/flag/route.ts`) to resolve Next.js App Router dynamic slug collision (`'applicationId' !== 'id'`). Verified `npm run dev` boots cleanly (`GET / 200`), ran full pre-merge gate, and merged P1-M5 into `main`.

@@ -1,8 +1,86 @@
 import { PrismaClient, JobStatus, UserRole } from "@prisma/client";
+import { createClient } from "@supabase/supabase-js";
 
 const prisma = new PrismaClient();
 
+async function ensureSupabaseDemoUser(
+  email: string,
+  password: string,
+  fullName: string,
+  role: "WORKER" | "EMPLOYER"
+) {
+  const rawSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+
+  if (!rawSupabaseUrl || !serviceRoleKey) {
+    console.warn(
+      `Skipping Supabase Auth seed for ${email}: missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY.`
+    );
+    return;
+  }
+
+  const supabaseUrl = new URL(rawSupabaseUrl).origin;
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  const { error: createError } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { fullName, role },
+  });
+
+  if (!createError) {
+    return;
+  }
+
+  // If user already exists in Supabase Auth, ensure password & email confirmation match demo credentials
+  const { data: listData } = await admin.auth.admin.listUsers({
+    page: 1,
+    perPage: 1000,
+  });
+  const existing = listData?.users?.find(
+    (u) => u.email?.toLowerCase() === email.toLowerCase()
+  );
+
+  if (existing) {
+    const { error: updateError } = await admin.auth.admin.updateUserById(
+      existing.id,
+      {
+        password,
+        email_confirm: true,
+        user_metadata: { fullName, role },
+      }
+    );
+    if (updateError) {
+      throw new Error(
+        `Failed to update Supabase Auth demo user ${email}: ${updateError.message}`
+      );
+    }
+  } else {
+    throw new Error(
+      `Failed to create Supabase Auth demo user ${email}: ${createError.message}`
+    );
+  }
+}
+
 async function main() {
+  // 0. Ensure Supabase Auth demo accounts exist
+  await ensureSupabaseDemoUser(
+    "employer@jomparttime.my",
+    "employer123",
+    "Aina Razak (Event PIC)",
+    "EMPLOYER"
+  );
+  await ensureSupabaseDemoUser(
+    "worker@jomparttime.my",
+    "worker123",
+    "Daniel Tan Wei Ming",
+    "WORKER"
+  );
+
   // 1. Demo Employer User + EmployerProfile
   const employerUser = await prisma.user.upsert({
     where: { email: "employer@jomparttime.my" },
