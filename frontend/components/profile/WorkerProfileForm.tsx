@@ -14,6 +14,7 @@ import { Button } from "@/frontend/components/ui/button";
 import { Input } from "@/frontend/components/ui/input";
 import { Switch } from "@/frontend/components/ui/switch";
 import { Textarea } from "@/frontend/components/ui/textarea";
+import { AvatarUpload } from "@/frontend/components/profile/AvatarUpload";
 import { ComCardReviewForm } from "@/frontend/components/profile/ComCardReviewForm";
 import { ComCardUpload } from "@/frontend/components/profile/ComCardUpload";
 import { ApiClientError, apiClient } from "@/frontend/lib/api-client";
@@ -154,6 +155,13 @@ export function WorkerProfileForm({ initialProfile }: WorkerProfileFormProps) {
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
+          <AvatarUpload
+            name={profile.fullName}
+            initialAvatarUrl={profile.avatarUrl}
+            onUploaded={(avatarUrl) =>
+              setProfile((prev) => ({ ...prev, avatarUrl }))
+            }
+          />
           <ComCardUpload
             comCardSignedUrl={profile.comCardSignedUrl}
             onExtracted={(result, signedUrl) => {

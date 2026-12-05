@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { createSupabaseAdminClient } from "@/backend/supabase/admin";
 
 export const COMCARD_MAX_BYTES = 10 * 1024 * 1024; // 10MB
+export const AVATAR_MAX_BYTES = 5 * 1024 * 1024; // 5MB
 
 const ALLOWED_COMCARD_MIME_MAP: Record<string, string> = {
   "application/pdf": "pdf",
@@ -10,6 +11,12 @@ const ALLOWED_COMCARD_MIME_MAP: Record<string, string> = {
   "image/png": "png",
   "image/webp": "webp",
 };
+
+const ALLOWED_AVATAR_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
 
 export class StorageValidationError extends Error {
   readonly code: string;
@@ -99,4 +106,65 @@ export async function createSignedFileUrl(
   }
 
   return data.signedUrl;
+}
+
+export function validateAvatarFile(file: File): void {
+  if (!file || file.size === 0) {
+    throw new StorageValidationError(
+      "VALIDATION_ERROR",
+      "Uploaded image is empty.",
+      400
+    );
+  }
+
+  if (file.size > AVATAR_MAX_BYTES) {
+    throw new StorageValidationError(
+      "FILE_TOO_LARGE",
+      "Profile photo must be 5MB or smaller.",
+      400
+    );
+  }
+
+  if (!ALLOWED_AVATAR_MIME_TYPES.has(file.type)) {
+    throw new StorageValidationError(
+      "UNSUPPORTED_FILE_TYPE",
+      "Unsupported file type. Please upload JPEG, PNG, or WebP.",
+      400
+    );
+  }
+}
+
+export async function uploadAvatarImage(
+  bucket: string,
+  userId: string,
+  buffer: Buffer
+): Promise<string> {
+  const path = `avatars/${userId}/avatar.jpg`;
+  const admin = createSupabaseAdminClient();
+  const { error } = await admin.storage.from(bucket).upload(path, buffer, {
+    contentType: "image/jpeg",
+    upsert: true,
+  });
+
+  if (error) {
+    throw new StorageValidationError(
+      "STORAGE_UPLOAD_FAILED",
+      "Unable to store profile photo.",
+      502
+    );
+  }
+
+  return path;
+}
+
+export async function downloadPrivateFile(
+  bucket: string,
+  path: string
+): Promise<ArrayBuffer | null> {
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin.storage.from(bucket).download(path);
+  if (error || !data) {
+    return null;
+  }
+  return data.arrayBuffer();
 }

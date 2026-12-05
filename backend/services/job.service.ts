@@ -136,8 +136,19 @@ export async function listOpenJobs(query: JobListQuery): Promise<JobSummaryDto[]
     const { start, end } = getMytDayRange(query.date);
     and.push({ startAt: { lt: end }, endAt: { gt: start } });
   }
+  if (query.dateFrom) {
+    const { start } = getMytDayRange(query.dateFrom);
+    and.push({ endAt: { gt: start } });
+  }
+  if (query.dateTo) {
+    const { end } = getMytDayRange(query.dateTo);
+    and.push({ startAt: { lt: end } });
+  }
   if (query.minRate !== undefined) {
     and.push({ hourlyRate: { gte: query.minRate } });
+  }
+  if (query.maxRate !== undefined) {
+    and.push({ hourlyRate: { lte: query.maxRate } });
   }
   if (and.length) where.AND = and;
 
@@ -147,7 +158,17 @@ export async function listOpenJobs(query: JobListQuery): Promise<JobSummaryDto[]
     orderBy: { startAt: "asc" },
     take: 60,
   });
-  return jobs.map(toJobSummary);
+
+  const summaries = jobs.map(toJobSummary);
+  if (query.sort === "highest_pay") {
+    summaries.sort((a, b) => {
+      const rateA = a.hourlyRate ?? a.totalPayment ?? 0;
+      const rateB = b.hourlyRate ?? b.totalPayment ?? 0;
+      if (rateB !== rateA) return rateB - rateA;
+      return a.startAt.localeCompare(b.startAt);
+    });
+  }
+  return summaries;
 }
 
 export async function getJobDetailForViewer(
