@@ -1,6 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
-import { AuthError } from "@/backend/auth/session";
+import { AuthError, invalidateUserCacheById } from "@/backend/auth/session";
 import { prisma } from "@/backend/db/prisma";
 import { getMytReferenceTimestamp } from "@/backend/services/capture.service";
 import { extractExternalJobWithIlmu } from "@/backend/services/ilmu.service";
@@ -106,9 +106,10 @@ async function getEmployerProfileOrThrow(userId: string) {
 }
 
 export async function getEmployerTelegramStatus(
-  userId: string
+  userId: string,
+  preloadedProfile?: { id: string; telegramChatId: string | null } | null
 ): Promise<EmployerBotTelegramDto> {
-  const employer = await getEmployerProfileOrThrow(userId);
+  const employer = preloadedProfile ?? (await getEmployerProfileOrThrow(userId));
   const botUsername =
     process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME?.trim().replace(/^@/, "") ||
     null;
@@ -134,15 +135,18 @@ export async function unlinkEmployerTelegram(userId: string): Promise<{
     where: { id: employer.id },
     data: { telegramChatId: null },
   });
+  invalidateUserCacheById(userId);
   return { connected: false };
 }
 
 export async function listEmployerBotJobs(
-  userId: string
+  userId: string,
+  employerProfileId?: string
 ): Promise<EmployerBotJobDto[]> {
-  const employer = await getEmployerProfileOrThrow(userId);
+  const resolvedEmployerId =
+    employerProfileId ?? (await getEmployerProfileOrThrow(userId)).id;
   const jobs = await prisma.job.findMany({
-    where: { employerId: employer.id },
+    where: { employerId: resolvedEmployerId },
     include: {
       applications: {
         where: { status: "ACCEPTED" },

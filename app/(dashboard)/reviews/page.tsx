@@ -1,19 +1,37 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/backend/auth/session";
+import { getCurrentUser, type CurrentUser } from "@/backend/auth/session";
 import { getReviewInbox } from "@/backend/services/review.service";
+import { PageBodySkeleton } from "@/frontend/components/layout/PageSkeleton";
 import { ReviewsWorkspace } from "@/frontend/components/reviews/ReviewsWorkspace";
 
 export const dynamic = "force-dynamic";
+
+async function ReviewsContent({
+  user,
+  initialAttendanceId,
+}: {
+  user: CurrentUser;
+  initialAttendanceId?: string;
+}) {
+  const inbox = await getReviewInbox(user);
+  return (
+    <ReviewsWorkspace
+      inbox={inbox}
+      role={user.role}
+      initialAttendanceId={initialAttendanceId}
+    />
+  );
+}
 
 export default async function ReviewsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const user = await getCurrentUser();
+  const [user, params] = await Promise.all([getCurrentUser(), searchParams]);
   if (!user) redirect("/login");
 
-  const [inbox, params] = await Promise.all([getReviewInbox(user), searchParams]);
   const attendance = typeof params.attendance === "string" ? params.attendance : undefined;
 
   return (
@@ -26,7 +44,9 @@ export default async function ReviewsPage({
         Both sides review independently after check-out. Reviews never trigger automatic penalties.
       </p>
       <div className="mt-6">
-        <ReviewsWorkspace inbox={inbox} role={user.role} initialAttendanceId={attendance} />
+        <Suspense fallback={<PageBodySkeleton variant="list" />}>
+          <ReviewsContent user={user} initialAttendanceId={attendance} />
+        </Suspense>
       </div>
     </main>
   );

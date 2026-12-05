@@ -231,9 +231,10 @@ async function getConfirmedCommitmentSummaries(
 }
 
 export async function listWorkerCaptures(
-  userId: string
+  userId: string,
+  workerProfileId?: string
 ): Promise<JobCaptureDto[]> {
-  const workerId = await getWorkerProfileIdOrThrow(userId);
+  const workerId = workerProfileId ?? (await getWorkerProfileIdOrThrow(userId));
   const captures = await prisma.jobCapture.findMany({
     where: { workerId },
     orderBy: { createdAt: "desc" },

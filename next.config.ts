@@ -19,7 +19,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["sharp"],
   experimental: {
     staleTimes: {
-      dynamic: 20, // 20s client router cache for rapid tab switching
+      dynamic: 30, // 30s client router cache for instant repeat tab switching
       static: 180,
     },
   },

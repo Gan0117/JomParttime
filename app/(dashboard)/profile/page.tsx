@@ -16,7 +16,7 @@ export default async function WorkerProfilePage() {
     redirect("/employer/profile");
   }
 
-  const profile = await getWorkerProfile(user.id);
+  const profile = await getWorkerProfile(user.id, user);
 
   return (
     <main className="min-h-screen bg-white">

@@ -138,12 +138,14 @@ export async function getUnifiedWorkerCalendar(
     from?: Date;
     to?: Date;
     includePending?: boolean;
+    workerProfileId?: string;
   }
 ): Promise<{
   events: CalendarEventDto[];
   summary: CalendarSummaryDto;
 }> {
-  const workerId = await getWorkerProfileIdOrThrow(userId);
+  const workerId =
+    options?.workerProfileId ?? (await getWorkerProfileIdOrThrow(userId));
   const includePending = options?.includePending ?? true;
 
   const allowedCaptureStatuses = includePending
