@@ -5,6 +5,9 @@ import { extractWorkerComCard } from "@/backend/services/comcard.service";
 import { IlmuServiceError } from "@/backend/services/ilmu.service";
 import { StorageValidationError } from "@/backend/supabase/storage";
 
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   try {
     const user = await requireRole("WORKER");

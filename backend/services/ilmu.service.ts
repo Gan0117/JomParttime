@@ -1,4 +1,5 @@
 import "server-only";
+import sharp from "sharp";
 import type { z } from "zod";
 import { detectPayUnitFromText } from "@/shared/lib/pay-utils";
 import {
@@ -67,16 +68,61 @@ function stripMarkdownJsonFences(raw: string): string {
   return trimmed;
 }
 
-export async function callIlmuJson<T>({
+function resolveAiTimeoutMs(explicitTimeoutMs?: number): number {
+  if (typeof explicitTimeoutMs === "number" && Number.isFinite(explicitTimeoutMs) && explicitTimeoutMs > 0) {
+    return explicitTimeoutMs;
+  }
+  const envTimeout = Number(process.env.ILMU_TIMEOUT_MS);
+  if (Number.isFinite(envTimeout) && envTimeout > 0) {
+    return envTimeout;
+  }
+  const hasGeminiFallback = Boolean(
+    process.env.GOOGLE_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim()
+  );
+  return hasGeminiFallback ? 35000 : 55000;
+}
+
+async function optimizeDataUrlForAi(url: string): Promise<string> {
+  const match = url.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]+)$/);
+  if (!match) return url;
+  try {
+    const rawBuffer = Buffer.from(match[2], "base64");
+    const resized = await sharp(rawBuffer)
+      .rotate()
+      .resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 82 })
+      .toBuffer();
+    return `data:image/jpeg;base64,${resized.toString("base64")}`;
+  } catch {
+    return url;
+  }
+}
+
+async function optimizeUserContent(
+  userContent: string | IlmuContentPart[]
+): Promise<string | IlmuContentPart[]> {
+  if (typeof userContent === "string") return userContent;
+  return Promise.all(
+    userContent.map(async (part) => {
+      if (part.type !== "image_url") return part;
+      return {
+        type: "image_url" as const,
+        image_url: { url: await optimizeDataUrlForAi(part.image_url.url) },
+      };
+    })
+  );
+}
+
+async function callIlmuPrimary<T>({
   systemPrompt,
   userContent,
   schema,
-  timeoutMs = 15000,
+  timeoutMs,
 }: {
   systemPrompt: string;
   userContent: string | IlmuContentPart[];
   schema: z.ZodType<T>;
-  timeoutMs?: number;
+  timeoutMs: number;
 }): Promise<T> {
   const baseUrl = process.env.ILMU_API_BASE_URL?.trim();
   const apiKey = process.env.ILMU_API_KEY?.trim();
@@ -115,7 +161,7 @@ export async function callIlmuJson<T>({
     if (!response.ok) {
       throw new IlmuServiceError(
         "AI_UNAVAILABLE",
-        "ILMU AI is temporarily unavailable. You can enter your details manually.",
+        `ILMU AI returned HTTP ${response.status}.`,
         502
       );
     }
@@ -163,7 +209,7 @@ export async function callIlmuJson<T>({
     if (error instanceof Error && error.name === "AbortError") {
       throw new IlmuServiceError(
         "AI_UNAVAILABLE",
-        "ILMU AI timed out after 15 seconds. Please enter your details manually.",
+        `ILMU AI timed out after ${Math.round(timeoutMs / 1000)} seconds. Please enter your details manually.`,
         504
       );
     }
@@ -175,6 +221,163 @@ export async function callIlmuJson<T>({
     );
   } finally {
     clearTimeout(timer);
+  }
+}
+
+type GeminiPart =
+  | { text: string }
+  | { inline_data: { mime_type: string; data: string } };
+
+function toGeminiParts(userContent: string | IlmuContentPart[]): GeminiPart[] {
+  if (typeof userContent === "string") {
+    return [{ text: userContent }];
+  }
+  const parts: GeminiPart[] = [];
+  for (const part of userContent) {
+    if (part.type === "text") {
+      parts.push({ text: part.text });
+    } else if (part.type === "image_url") {
+      const match = part.image_url.url.match(/^data:([^;]+);base64,([\s\S]+)$/);
+      if (match) {
+        parts.push({
+          inline_data: {
+            mime_type: match[1],
+            data: match[2],
+          },
+        });
+      }
+    }
+  }
+  return parts.length ? parts : [{ text: "" }];
+}
+
+async function callGeminiFallback<T>({
+  systemPrompt,
+  userContent,
+  schema,
+  apiKey,
+}: {
+  systemPrompt: string;
+  userContent: string | IlmuContentPart[];
+  schema: z.ZodType<T>;
+  apiKey: string;
+}): Promise<T> {
+  const geminiModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+
+  try {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      geminiModel
+    )}:generateContent`;
+
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: "user", parts: toGeminiParts(userContent) }],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: "application/json",
+        },
+      }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new IlmuServiceError(
+        "AI_UNAVAILABLE",
+        "AI extraction timed out. Please enter your details manually.",
+        504
+      );
+    }
+
+    const payload = (await response.json().catch(() => null)) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string | null }> };
+      }>;
+    } | null;
+
+    const rawText =
+      payload?.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text ?? "")
+        .join("") ?? "";
+
+    if (!rawText.trim()) {
+      throw new IlmuServiceError(
+        "AI_UNAVAILABLE",
+        "AI extraction timed out. Please enter your details manually.",
+        504
+      );
+    }
+
+    const cleanedJson = stripMarkdownJsonFences(rawText);
+    const parsedJson = JSON.parse(cleanedJson);
+    const validated = schema.safeParse(parsedJson);
+    if (!validated.success) {
+      throw new IlmuServiceError(
+        "AI_UNAVAILABLE",
+        "AI extraction timed out. Please enter your details manually.",
+        504
+      );
+    }
+
+    return validated.data;
+  } catch (error) {
+    if (error instanceof IlmuServiceError) {
+      throw error;
+    }
+    throw new IlmuServiceError(
+      "AI_UNAVAILABLE",
+      "AI extraction timed out. Please enter your details manually.",
+      504
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function callIlmuJson<T>({
+  systemPrompt,
+  userContent,
+  schema,
+  timeoutMs,
+}: {
+  systemPrompt: string;
+  userContent: string | IlmuContentPart[];
+  schema: z.ZodType<T>;
+  timeoutMs?: number;
+}): Promise<T> {
+  const preparedContent = await optimizeUserContent(userContent);
+  const resolvedTimeout = resolveAiTimeoutMs(timeoutMs);
+  const googleApiKey =
+    process.env.GOOGLE_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim();
+
+  try {
+    return await callIlmuPrimary({
+      systemPrompt,
+      userContent: preparedContent,
+      schema,
+      timeoutMs: resolvedTimeout,
+    });
+  } catch (error) {
+    if (error instanceof IlmuServiceError && googleApiKey) {
+      console.warn(
+        "[AI_FALLBACK] ILMU AI failed/timed out, falling back to Google Gemini:",
+        error.message
+      );
+      return callGeminiFallback({
+        systemPrompt,
+        userContent: preparedContent,
+        schema,
+        apiKey: googleApiKey,
+      });
+    }
+    throw error;
   }
 }
 

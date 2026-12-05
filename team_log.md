@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 11:58 MYT  
-**Current Sprint / Phase:** Demo-Oriented Accounts & Malaysian Seed Data (`feat/demo-seed-accounts` → `main`)  
+**Last updated:** 2026-12-05 12:53 MYT  
+**Current Sprint / Phase:** AI Hardening — 60s Timeout, Sharp Vision Resize & Gemini Fallback (`fix/ai-timeout-and-gemini-fallback` → `main`)  
 **Build Status:** Passing (`npm test` 81/81, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -128,6 +128,16 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 12:53 MYT — P1 / Antigravity — AI Timeout Budget, Sharp Resize & Google Gemini Fallback (`fix/ai-timeout-and-gemini-fallback`)
+- **Branch:** `fix/ai-timeout-and-gemini-fallback` → `main`
+- **Implemented:**
+  - `backend/services/comcard.service.ts` & `ilmu.service.ts`: Added `sharp` image pre-optimization (`rotate().resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 })`, with raw fallback) before base64 encoding.
+  - `backend/services/ilmu.service.ts`: Updated `callIlmuJson` to use `ILMU_TIMEOUT_MS` (default `35000` when `GOOGLE_API_KEY`/`GEMINI_API_KEY` is set, else `55000`), try YTL ILMU AI first, and on `IlmuServiceError` automatically fall back to Google Gemini REST API (`gemini-2.5-flash` via native `fetch`, `20s` timeout, `x-goog-api-key` header, `responseMimeType: "application/json"`, validated through the same Zod schemas).
+  - `app/api/ai/{comcard,job-extraction,change-detection}/route.ts` & `app/api/webhooks/telegram/route.ts`: Exported `maxDuration = 60` (and `runtime = "nodejs"` for `sharp` routes).
+  - `.env.example`: Documented `ILMU_TIMEOUT_MS`, `GOOGLE_API_KEY`, and `GEMINI_MODEL`.
+- **Files Modified:** `backend/services/ilmu.service.ts`, `backend/services/comcard.service.ts`, `app/api/ai/comcard/route.ts`, `app/api/ai/job-extraction/route.ts`, `app/api/ai/change-detection/route.ts`, `app/api/webhooks/telegram/route.ts`, `.env.example`, `team_log.md`.
+- **Validation:** `npm test` (81/81 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-05 11:58 MYT — P1 / Antigravity — Comprehensive Demo Accounts & Malaysian Seed Data (`feat/demo-seed-accounts`)
 - **Branch:** `feat/demo-seed-accounts` → `main`
