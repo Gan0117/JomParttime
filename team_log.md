@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 11:01 MYT  
-**Current Sprint / Phase:** P2 `FR-07.10` & `FR-07.11` Review Reporting & Moderation (`feat/p2-review-moderation` → `main`)  
+**Last updated:** 2026-12-05 11:05 MYT  
+**Current Sprint / Phase:** Documentation Polish (`docs/polish-readme` → `main`)  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -128,6 +128,12 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 11:05 MYT — P1 / Antigravity — Judge-Ready `README.md` Polish
+- **Branch:** `docs/polish-readme` → `main`
+- **Implemented:** Rewrote `README.md` with Live Demo link (`https://jom-parttime.vercel.app`), 4-pillar lifecycle, Human-in-the-Loop & Zero Automated FFK Punishment philosophy, feature highlights, Modular Monolith architecture overview, preserved Demo Accounts table & Local Setup steps, and full verification command (`81/81` tests).
+- **Files Modified:** `README.md`, `team_log.md`.
+- **Validation:** Documentation-only change; verified against passing `main` suite (`81/81` tests, `tsc`, `eslint`, `next build`).
 
 ### 2026-12-05 11:01 MYT — P2 / Antigravity — `FR-07.10` & `FR-07.11` Review Reporting & Moderation
 - **Branch:** `feat/p2-review-moderation` → `main`
