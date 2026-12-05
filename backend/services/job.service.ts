@@ -9,25 +9,55 @@ import { MALAYSIA_TIMEZONE, STORAGE_BUCKETS } from "@/shared/constants";
 import {
   buildWhatsAppUrl,
   canEmployerDecide,
+  canRequestCancellation,
+  canRespondToCancelRequest,
   canTransitionJobStatus,
   canWorkerWithdraw,
   getApplyBlockReason,
   getMytDayRange,
+  resolveCancellationDecision,
   type JobStatusValue,
 } from "@/shared/lib/job-rules";
 import { buildMytDateTime } from "@/shared/validations/capture";
 import type { CalendarConflictItem } from "@/shared/validations/calendar";
 import type {
   ApplicantDto,
+  ApplicationCancelRequestDto,
   CreateJobInput,
+  DecideCancellationInput,
   EmployerJobDto,
   JobDetailDto,
   JobListQuery,
   JobSummaryDto,
+  RequestCancellationInput,
   UpdateApplicationStatusInput,
   UpdateJobInput,
   WorkerApplicationDto,
 } from "@/shared/validations/job";
+
+function toCancelRequestDto(app: {
+  cancelRequestedBy: "WORKER" | "EMPLOYER" | null;
+  cancelRequestReason: string | null;
+  cancelRequestedAt: Date | null;
+  cancelRequestStatus: string | null;
+}): ApplicationCancelRequestDto | null {
+  if (
+    !app.cancelRequestedBy ||
+    !app.cancelRequestReason ||
+    !app.cancelRequestedAt ||
+    (app.cancelRequestStatus !== "PENDING" &&
+      app.cancelRequestStatus !== "APPROVED" &&
+      app.cancelRequestStatus !== "REJECTED")
+  ) {
+    return null;
+  }
+  return {
+    requestedBy: app.cancelRequestedBy,
+    reason: app.cancelRequestReason,
+    requestedAt: app.cancelRequestedAt.toISOString(),
+    status: app.cancelRequestStatus,
+  };
+}
 
 // ---------- helpers ----------
 
@@ -308,6 +338,7 @@ export async function listWorkerApplications(user: CurrentUser): Promise<WorkerA
     attendanceStatus: app.attendance?.status ?? null,
     attendanceId: app.attendance?.id ?? null,
     canWithdraw: canWorkerWithdraw(app.status, app.attendance?.status),
+    cancelRequest: toCancelRequestDto(app),
     job: toJobSummary(app.job),
   }));
 }
@@ -534,6 +565,7 @@ export async function listJobApplicants(user: CurrentUser, jobId: string): Promi
         },
         whatsappUrl: buildWhatsAppUrl(app.worker.phone, message),
         conflicts,
+        cancelRequest: toCancelRequestDto(app),
       };
     })
   );
@@ -564,6 +596,13 @@ export async function updateApplicationStatus(
     if (application.workerId !== worker.id) {
       throw new AuthError("FORBIDDEN", "You do not own this application.", 403);
     }
+    if (application.status === "ACCEPTED") {
+      throw new AuthError(
+        "CANCELLATION_APPROVAL_REQUIRED",
+        "Accepted shifts require a mutual cancellation request.",
+        409
+      );
+    }
     if (!canWorkerWithdraw(application.status, attendanceStatus)) {
       throw new AuthError(
         "INVALID_STATUS_TRANSITION",
@@ -578,6 +617,13 @@ export async function updateApplicationStatus(
     }
     if (application.job.status === "CANCELLED") {
       throw new AuthError("JOB_CANCELLED", "This job has been cancelled.", 409);
+    }
+    if (application.status === "ACCEPTED" && input.status === "REJECTED") {
+      throw new AuthError(
+        "CANCELLATION_APPROVAL_REQUIRED",
+        "Accepted shifts require a mutual cancellation request.",
+        409
+      );
     }
     if (!canEmployerDecide(application.status, input.status, attendanceStatus)) {
       throw new AuthError(
@@ -609,4 +655,176 @@ export async function updateApplicationStatus(
     select: { id: true, status: true },
   });
   return { applicationId: updated.id, status: updated.status };
+}
+
+export async function requestApplicationCancellation(
+  user: CurrentUser,
+  applicationId: string,
+  input: RequestCancellationInput
+): Promise<{
+  applicationId: string;
+  cancelRequest: ApplicationCancelRequestDto;
+}> {
+  const application = await prisma.application.findUnique({
+    where: { id: applicationId },
+    select: {
+      id: true,
+      status: true,
+      workerId: true,
+      cancelRequestStatus: true,
+      job: { select: { employerId: true } },
+      attendance: { select: { status: true } },
+    },
+  });
+
+  if (!application) {
+    throw new AuthError("NOT_FOUND", "Application not found.", 404);
+  }
+
+  if (user.role === "WORKER") {
+    const worker = assertWorkerProfile(user);
+    if (application.workerId !== worker.id) {
+      throw new AuthError("FORBIDDEN", "You do not own this application.", 403);
+    }
+  } else {
+    const employer = assertEmployerProfile(user);
+    if (application.job.employerId !== employer.id) {
+      throw new AuthError("FORBIDDEN", "You do not own this job.", 403);
+    }
+  }
+
+  const attendanceStatus = application.attendance?.status;
+  if (attendanceStatus && attendanceStatus !== "NOT_STARTED") {
+    throw new AuthError(
+      "ATTENDANCE_STARTED",
+      "Cannot request cancellation after attendance has started.",
+      409
+    );
+  }
+
+  if (application.cancelRequestStatus === "PENDING") {
+    throw new AuthError(
+      "ALREADY_REQUESTED",
+      "A cancellation request is already pending.",
+      409
+    );
+  }
+
+  if (
+    !canRequestCancellation(
+      application.status,
+      attendanceStatus,
+      application.cancelRequestStatus
+    )
+  ) {
+    throw new AuthError(
+      "INVALID_STATUS_TRANSITION",
+      "Only accepted shifts before check-in can request mutual cancellation.",
+      409
+    );
+  }
+
+  const updated = await prisma.application.update({
+    where: { id: applicationId },
+    data: {
+      cancelRequestedBy: user.role,
+      cancelRequestReason: input.reason,
+      cancelRequestedAt: new Date(),
+      cancelRequestStatus: "PENDING",
+    },
+    select: {
+      id: true,
+      cancelRequestedBy: true,
+      cancelRequestReason: true,
+      cancelRequestedAt: true,
+      cancelRequestStatus: true,
+    },
+  });
+
+  const cancelRequest = toCancelRequestDto(updated);
+  if (!cancelRequest) {
+    throw new AuthError("INTERNAL_ERROR", "Unable to create cancellation request.", 500);
+  }
+
+  return { applicationId: updated.id, cancelRequest };
+}
+
+export async function decideApplicationCancellation(
+  user: CurrentUser,
+  applicationId: string,
+  input: DecideCancellationInput
+): Promise<{
+  applicationId: string;
+  status: string;
+  cancelRequestStatus: "APPROVED" | "REJECTED";
+}> {
+  const application = await prisma.application.findUnique({
+    where: { id: applicationId },
+    select: {
+      id: true,
+      status: true,
+      workerId: true,
+      cancelRequestedBy: true,
+      cancelRequestStatus: true,
+      job: { select: { employerId: true } },
+    },
+  });
+
+  if (!application) {
+    throw new AuthError("NOT_FOUND", "Application not found.", 404);
+  }
+
+  if (user.role === "WORKER") {
+    const worker = assertWorkerProfile(user);
+    if (application.workerId !== worker.id) {
+      throw new AuthError("FORBIDDEN", "You do not own this application.", 403);
+    }
+  } else {
+    const employer = assertEmployerProfile(user);
+    if (application.job.employerId !== employer.id) {
+      throw new AuthError("FORBIDDEN", "You do not own this job.", 403);
+    }
+  }
+
+  if (application.cancelRequestStatus !== "PENDING" || !application.cancelRequestedBy) {
+    throw new AuthError(
+      "NO_PENDING_REQUEST",
+      "There is no pending cancellation request on this shift.",
+      409
+    );
+  }
+
+  if (
+    !canRespondToCancelRequest(
+      user.role,
+      application.cancelRequestedBy,
+      application.cancelRequestStatus
+    )
+  ) {
+    throw new AuthError(
+      "FORBIDDEN",
+      "Only the other party may approve or decline this cancellation request.",
+      403
+    );
+  }
+
+  const outcome = resolveCancellationDecision(
+    application.cancelRequestedBy,
+    input.decision
+  );
+
+  const updated = await prisma.application.update({
+    where: { id: applicationId },
+    data: {
+      cancelRequestStatus: outcome.cancelRequestStatus,
+      status: outcome.nextApplicationStatus,
+    },
+    select: { id: true, status: true },
+  });
+
+  return {
+    applicationId: updated.id,
+    status: updated.status,
+    cancelRequestStatus: outcome.cancelRequestStatus,
+  };
 }

@@ -31,29 +31,66 @@ export function getApplyBlockReason(
 }
 
 /**
- * Workers may withdraw a PENDING application, or an ACCEPTED one before any
- * attendance evidence exists. Never penalised (no automated FFK logic).
+ * Workers may withdraw only a PENDING application directly.
+ * ACCEPTED shifts require a mutual cancellation request (never penalised).
  */
 export function canWorkerWithdraw(
   status: ApplicationStatusValue,
   attendanceStatus: string | null | undefined
 ): boolean {
-  if (status === "PENDING") return true;
-  if (status === "ACCEPTED") return !attendanceStatus || attendanceStatus === "NOT_STARTED";
-  return false;
+  void attendanceStatus;
+  return status === "PENDING";
 }
 
-/** Employers decide only on PENDING applications, or reverse their own decision before the shift. */
+/** Employers decide on PENDING applications, or accept a previously REJECTED one. ACCEPTED shifts require mutual cancellation. */
 export function canEmployerDecide(
   current: ApplicationStatusValue,
   next: "ACCEPTED" | "REJECTED",
   attendanceStatus: string | null | undefined
 ): boolean {
+  void attendanceStatus;
   if (current === next || current === "WITHDRAWN") return false;
-  if (current === "ACCEPTED" && next === "REJECTED") {
-    return !attendanceStatus || attendanceStatus === "NOT_STARTED";
-  }
+  if (current === "ACCEPTED" && next === "REJECTED") return false;
   return true;
+}
+
+export type CancelRequestStatusValue = "PENDING" | "APPROVED" | "REJECTED";
+
+/** Both Worker and Employer may request cancellation of an ACCEPTED shift before check-in. */
+export function canRequestCancellation(
+  status: ApplicationStatusValue,
+  attendanceStatus: string | null | undefined,
+  cancelRequestStatus: string | null | undefined
+): boolean {
+  if (status !== "ACCEPTED") return false;
+  if (attendanceStatus && attendanceStatus !== "NOT_STARTED") return false;
+  return cancelRequestStatus !== "PENDING";
+}
+
+/** Strict counterparty check: only the OTHER role may approve or decline a PENDING cancel request. */
+export function canRespondToCancelRequest(
+  callerRole: "WORKER" | "EMPLOYER",
+  cancelRequestedBy: "WORKER" | "EMPLOYER" | null | undefined,
+  cancelRequestStatus: string | null | undefined
+): boolean {
+  if (cancelRequestStatus !== "PENDING" || !cancelRequestedBy) return false;
+  return callerRole !== cancelRequestedBy;
+}
+
+export function resolveCancellationDecision(
+  cancelRequestedBy: "WORKER" | "EMPLOYER",
+  decision: "APPROVE" | "REJECT"
+): {
+  cancelRequestStatus: "APPROVED" | "REJECTED";
+  nextApplicationStatus: "ACCEPTED" | "WITHDRAWN" | "REJECTED";
+} {
+  if (decision === "REJECT") {
+    return { cancelRequestStatus: "REJECTED", nextApplicationStatus: "ACCEPTED" };
+  }
+  return {
+    cancelRequestStatus: "APPROVED",
+    nextApplicationStatus: cancelRequestedBy === "WORKER" ? "WITHDRAWN" : "REJECTED",
+  };
 }
 
 /**

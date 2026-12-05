@@ -90,6 +90,28 @@ export const updateApplicationStatusSchema = z.object({
   acknowledgeConflict: z.boolean().default(false),
 });
 
+export const requestCancellationSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(5, "Please provide at least 5 characters explaining the reason.")
+    .max(300, "Reason must be at most 300 characters."),
+});
+
+export const decideCancellationSchema = z.object({
+  decision: z.enum(["APPROVE", "REJECT"]),
+});
+
+export type RequestCancellationInput = z.infer<typeof requestCancellationSchema>;
+export type DecideCancellationInput = z.infer<typeof decideCancellationSchema>;
+
+export interface ApplicationCancelRequestDto {
+  requestedBy: "WORKER" | "EMPLOYER";
+  reason: string;
+  requestedAt: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+}
+
 export const updateEmployerProfileSchema = z.object({
   companyName: z.string().trim().min(2, "Company name must be at least 2 characters.").max(160),
   description: optionalText(2000),
@@ -171,6 +193,7 @@ export interface ApplicantDto {
   };
   whatsappUrl: string | null;
   conflicts: CalendarConflictItem[];
+  cancelRequest: ApplicationCancelRequestDto | null;
 }
 
 export interface WorkerApplicationDto {
@@ -180,6 +203,7 @@ export interface WorkerApplicationDto {
   attendanceStatus: string | null;
   attendanceId: string | null;
   canWithdraw: boolean;
+  cancelRequest: ApplicationCancelRequestDto | null;
   job: JobSummaryDto;
 }
 
