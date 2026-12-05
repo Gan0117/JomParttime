@@ -41,6 +41,7 @@ export function TopNav({ role, displayName, subtitle }: TopNavProps) {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={true}
                 title={item.label}
                 aria-current={active ? "page" : undefined}
                 className={cn(

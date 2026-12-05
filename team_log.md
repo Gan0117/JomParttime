@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 11:20 MYT  
-**Current Sprint / Phase:** QA Audit & Refinement Pass (`chore/qa-uiux-security-perf`)  
+**Last updated:** 2026-12-05 11:32 MYT  
+**Current Sprint / Phase:** Performance & Navigation Speed Optimization (`perf/reduce-navigation-latency` → `main`)  
 **Build Status:** Passing (`npm test` 81/81, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -128,6 +128,20 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 11:32 MYT — P1 / Antigravity — Performance & Navigation Speed Optimization (`perf/reduce-navigation-latency`)
+- **Branch:** `perf/reduce-navigation-latency` → `main`
+- **Implemented:**
+  - `vercel.json`: Pinned Vercel functions/SSR to Singapore (`"regions": ["sin1"]`) to co-locate with Supabase `ap-southeast-1` and Malaysian users.
+  - `backend/auth/session.ts`: Updated `loadCurrentUser` to verify JWT claims locally via `supabase.auth.getClaims()` (eliminating the extra Auth server HTTP round-trip per request) with safe fallback to `supabase.auth.getUser()`, while keeping React `cache(...)`.
+  - `next.config.ts`: Added `experimental.staleTimes` (`dynamic: 20`, `static: 180`) for instant client router caching on rapid tab switching.
+  - `frontend/components/layout/NavigationProgress.tsx` & `AppShell.tsx`: Added a zero-dependency `2px` YTL Royal Blue → ILMU Indigo top progress bar on internal link clicks, clearing automatically on route change.
+  - `TopNav.tsx` & `MobileTabBar.tsx`: Added explicit `prefetch={true}` on primary navigation `<Link>` tabs.
+  - `NotificationBell.tsx`: Added a 30s module-level in-memory feed cache and deferred cold background fetch by `600ms` so main route payloads get priority (bell click still forces immediate refresh).
+  - `backend/services/calendar.service.ts` & `dashboard.service.ts`: Added explicit `select` projections on `jobCapture` / `job` in `getUnifiedWorkerCalendar` (skipping `originalText` / `extractedData` blobs) and replaced `reviewable` `findMany` + JS filter with `prisma.attendance.count(...)`.
+- **Files Created:** `vercel.json`, `frontend/components/layout/NavigationProgress.tsx`.
+- **Files Modified:** `backend/auth/session.ts`, `next.config.ts`, `frontend/components/layout/AppShell.tsx`, `frontend/components/layout/TopNav.tsx`, `frontend/components/layout/MobileTabBar.tsx`, `frontend/components/layout/NotificationBell.tsx`, `backend/services/calendar.service.ts`, `backend/services/dashboard.service.ts`, `team_log.md`.
+- **Validation:** `npm test` (81/81 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-05 11:20 MYT — QA Audit & Refinement Pass (`chore/qa-uiux-security-perf`)
 - **Branch:** `chore/qa-uiux-security-perf` (from `main` @ `69a61f6`)

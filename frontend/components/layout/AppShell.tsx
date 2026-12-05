@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { MobileTabBar } from "@/frontend/components/layout/MobileTabBar";
+import { NavigationProgress } from "@/frontend/components/layout/NavigationProgress";
 import { TopNav } from "@/frontend/components/layout/TopNav";
 import type { ShellRole } from "@/frontend/components/layout/nav-config";
 
@@ -21,6 +23,9 @@ export function AppShell({ user, children }: { user: AppShellUser; children: Rea
 
   return (
     <div className="min-h-screen bg-white">
+      <Suspense fallback={null}>
+        <NavigationProgress />
+      </Suspense>
       <TopNav role={user.role} displayName={user.fullName} subtitle={subtitle} />
       {/* Bottom padding keeps content clear of the 64px mobile tab bar. */}
       <div className="pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>

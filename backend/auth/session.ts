@@ -25,17 +25,35 @@ export class AuthError extends Error {
 
 const loadCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const supabase = await createSupabaseServerClient();
-  const {
-    data: { user: authUser },
-    error,
-  } = await supabase.auth.getUser();
+  let email: string | null = null;
 
-  if (error || !authUser?.email) {
-    return null;
+  // Fast path: verify the signed JWT locally via getClaims() without an Auth server HTTP round-trip.
+  try {
+    if (typeof supabase.auth.getClaims === "function") {
+      const { data, error } = await supabase.auth.getClaims();
+      const claimEmail = data?.claims?.email;
+      if (!error && typeof claimEmail === "string" && claimEmail.length > 0) {
+        email = claimEmail;
+      }
+    }
+  } catch {
+    // Fall back to getUser() below if local JWT claim verification fails or is unsupported.
+  }
+
+  if (!email) {
+    const {
+      data: { user: authUser },
+      error,
+    } = await supabase.auth.getUser();
+
+    if (error || !authUser?.email) {
+      return null;
+    }
+    email = authUser.email;
   }
 
   return prisma.user.findUnique({
-    where: { email: authUser.email },
+    where: { email },
     include: {
       workerProfile: true,
       employerProfile: true,
