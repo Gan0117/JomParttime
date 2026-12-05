@@ -8,11 +8,29 @@ import type { MonthBucket } from "@/shared/lib/viz-math";
  * Added by P2 as a new file; P1 owns `shared/*` (see team_log.md).
  */
 
-export const updatePassportSettingsSchema = z.object({
-  isPassportPublic: z.boolean(),
-});
+export const updatePassportSettingsSchema = z
+  .object({
+    isPassportPublic: z.boolean().optional(),
+    showSkills: z.boolean().optional(),
+    showReviews: z.boolean().optional(),
+    showHistory: z.boolean().optional(),
+  })
+  .refine(
+    (val) =>
+      val.isPassportPublic !== undefined ||
+      val.showSkills !== undefined ||
+      val.showReviews !== undefined ||
+      val.showHistory !== undefined,
+    { message: "At least one visibility setting is required." }
+  );
 
 export type UpdatePassportSettingsInput = z.infer<typeof updatePassportSettingsSchema>;
+
+export interface PassportVisibilitySettings {
+  showSkills: boolean;
+  showReviews: boolean;
+  showHistory: boolean;
+}
 
 export interface PassportHistoryItem {
   jobTitle: string;
@@ -61,6 +79,7 @@ export interface PublicPassportDto {
   ratingDistribution: Array<{ stars: number; count: number }>;
   /** Every verified shift (public fields only) for the experience network. */
   networkShifts: Array<Pick<PassportHistoryItem, "jobTitle" | "companyName" | "category" | "hours">>;
+  visibility: PassportVisibilitySettings;
 }
 
 export interface MyPassportDto extends PublicPassportDto {

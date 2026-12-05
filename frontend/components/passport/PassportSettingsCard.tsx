@@ -6,10 +6,44 @@ import { Check, Copy, ExternalLink, Eye, EyeOff, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/frontend/components/ui/switch";
 import { apiClient, ApiClientError } from "@/frontend/lib/api-client";
+import type { PassportVisibilitySettings } from "@/shared/validations/passport";
 
-export function PassportSettingsCard({ isPublic, publicPath }: { isPublic: boolean; publicPath: string }) {
+type SectionKey = keyof PassportVisibilitySettings;
+
+const SECTION_TOGGLES: Array<{
+  key: SectionKey;
+  label: string;
+  description: string;
+}> = [
+  {
+    key: "showSkills",
+    label: "Show Skills & Languages",
+    description: "Display your listed skills and spoken languages on your public link.",
+  },
+  {
+    key: "showReviews",
+    label: "Show Reviews & Endorsements",
+    description: "Display written employer feedback, endorsement tags, and star breakdown.",
+  },
+  {
+    key: "showHistory",
+    label: "Show Verified Shift History",
+    description: "Display verified shift timeline, monthly hours, categories, and experience map.",
+  },
+];
+
+export function PassportSettingsCard({
+  isPublic,
+  visibility,
+  publicPath,
+}: {
+  isPublic: boolean;
+  visibility: PassportVisibilitySettings;
+  publicPath: string;
+}) {
   const router = useRouter();
   const [visible, setVisible] = useState(isPublic);
+  const [sections, setSections] = useState<PassportVisibilitySettings>(visibility);
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -26,6 +60,26 @@ export function PassportSettingsCard({ isPublic, publicPath }: { isPublic: boole
     } catch (error) {
       setVisible(!next);
       toast.error(error instanceof ApiClientError ? error.message : "Unable to update visibility.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleSection(key: SectionKey, next: boolean) {
+    const prev = sections[key];
+    setSections((curr) => ({ ...curr, [key]: next }));
+    setSaving(true);
+    try {
+      await apiClient("/api/passport/settings", {
+        method: "PATCH",
+        body: JSON.stringify({ [key]: next }),
+      });
+      const label = SECTION_TOGGLES.find((item) => item.key === key)?.label ?? "Section";
+      toast.success(next ? `${label} enabled.` : `${label} hidden from public view.`);
+      router.refresh();
+    } catch (error) {
+      setSections((curr) => ({ ...curr, [key]: prev }));
+      toast.error(error instanceof ApiClientError ? error.message : "Unable to update section visibility.");
     } finally {
       setSaving(false);
     }
@@ -58,6 +112,26 @@ export function PassportSettingsCard({ isPublic, publicPath }: { isPublic: boole
           </p>
         </div>
         <Switch checked={visible} onCheckedChange={toggle} disabled={saving} aria-label="Make passport public" />
+      </div>
+
+      <div className="mt-4 space-y-3 border-t border-[#e5e7eb] pt-4">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+          Public section controls
+        </p>
+        {SECTION_TOGGLES.map((item) => (
+          <div key={item.key} className="flex items-start justify-between gap-4">
+            <div className={!visible ? "opacity-50" : undefined}>
+              <p className="text-[13px] font-medium text-[#111827]">{item.label}</p>
+              <p className="text-[12px] text-[#6b7280]">{item.description}</p>
+            </div>
+            <Switch
+              checked={sections[item.key]}
+              onCheckedChange={(next) => toggleSection(item.key, next)}
+              disabled={!visible || saving}
+              aria-label={item.label}
+            />
+          </div>
+        ))}
       </div>
 
       <div className="mt-4 flex items-center gap-2 rounded-lg border border-[#e5e7eb] bg-[#f3f4f6] px-3 py-2">

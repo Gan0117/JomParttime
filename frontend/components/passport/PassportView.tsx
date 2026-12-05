@@ -96,40 +96,45 @@ function ChipList({ items, empty }: { items: string[]; empty: string }) {
 
 /** Everything below the hero: experience map, charts, reputation, verified history. */
 export function PassportBody({ passport }: { passport: PublicPassportDto }) {
-  const { worker, endorsements, categories, history, recentReviews, reputation } = passport;
+  const { worker, endorsements, categories, history, recentReviews, reputation, visibility } = passport;
+  const { showSkills, showReviews, showHistory } = visibility;
   const hoursTotal = passport.monthlyHours.reduce((sum, m) => sum + m.value, 0);
 
   return (
     <div className="mt-6 space-y-6">
-      <section className="rounded-[20px] border border-[#e5e7eb] p-5">
-        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <Eyebrow>Experience network</Eyebrow>
-            <p className="mt-1 text-sm text-[#6b7280]">Who {worker.name.split(" ")[0]} has worked for, in which roles. Every link is a PIC-verified shift.</p>
+      {showHistory ? (
+        <section className="rounded-[20px] border border-[#e5e7eb] p-5">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <Eyebrow>Experience network</Eyebrow>
+              <p className="mt-1 text-sm text-[#6b7280]">Who {worker.name.split(" ")[0]} has worked for, in which roles. Every link is a PIC-verified shift.</p>
+            </div>
           </div>
-        </div>
-        <ExperienceNetwork name={worker.name} shifts={passport.networkShifts} />
-      </section>
+          <ExperienceNetwork name={worker.name} shifts={passport.networkShifts} />
+        </section>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
-          <section className="rounded-2xl border border-[#e5e7eb] p-5">
-            <Eyebrow>Verified hours · last 6 months</Eyebrow>
-            <p className="mb-4 mt-1 text-[13px] text-[#6b7280]">
-              <span className="font-heading text-xl font-bold tabular-nums text-[#09090b]">{hoursTotal.toFixed(1)}</span> hours in this period ·{" "}
-              {reputation.verifiedHours.toFixed(1)} all-time
-            </p>
-            <ColumnChart
-              ariaLabel="Verified hours per month"
-              data={passport.monthlyHours.map((m) => ({
-                key: m.key,
-                label: m.label,
-                value: m.value,
-                detail: `${m.count} verified shift${m.count === 1 ? "" : "s"}`,
-              }))}
-              unit="h"
-            />
-          </section>
+          {showHistory ? (
+            <section className="rounded-2xl border border-[#e5e7eb] p-5">
+              <Eyebrow>Verified hours · last 6 months</Eyebrow>
+              <p className="mb-4 mt-1 text-[13px] text-[#6b7280]">
+                <span className="font-heading text-xl font-bold tabular-nums text-[#09090b]">{hoursTotal.toFixed(1)}</span> hours in this period ·{" "}
+                {reputation.verifiedHours.toFixed(1)} all-time
+              </p>
+              <ColumnChart
+                ariaLabel="Verified hours per month"
+                data={passport.monthlyHours.map((m) => ({
+                  key: m.key,
+                  label: m.label,
+                  value: m.value,
+                  detail: `${m.count} verified shift${m.count === 1 ? "" : "s"}`,
+                }))}
+                unit="h"
+              />
+            </section>
+          ) : null}
 
           {worker.bio ? (
             <section className="rounded-2xl border border-[#e5e7eb] p-5">
@@ -138,7 +143,8 @@ export function PassportBody({ passport }: { passport: PublicPassportDto }) {
             </section>
           ) : null}
 
-          <section className="rounded-2xl border border-[#e5e7eb] p-5">
+          {showHistory ? (
+            <section className="rounded-2xl border border-[#e5e7eb] p-5">
             <Eyebrow>Verified shift history</Eyebrow>
             {history.length ? (
               <ol className="relative mt-4 ml-3 border-l-2 border-[#e5e7eb]">
@@ -166,54 +172,61 @@ export function PassportBody({ passport }: { passport: PublicPassportDto }) {
             ) : (
               <p className="mt-2 text-sm text-[#9ca3af]">No verified shifts yet.</p>
             )}
-          </section>
+            </section>
+          ) : null}
 
-          <section className="rounded-2xl border border-[#e5e7eb] p-5">
-            <Eyebrow>Employer feedback</Eyebrow>
-            {recentReviews.length ? (
-              <ul className="mt-3 space-y-4">
-                {recentReviews.map((review, index) => (
-                  <li key={`${review.shiftDate}-${index}`} className="border-l-2 border-[#f59e0b] pl-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StarRating value={review.rating} size="sm" />
-                      <span className="text-[13px] text-[#6b7280]">
-                        {review.companyName} · {formatMytDate(review.shiftDate)}
-                      </span>
-                    </div>
-                    {review.comment ? <p className="mt-1 text-sm text-[#374151]">“{review.comment}”</p> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-sm text-[#9ca3af]">No published reviews yet.</p>
-            )}
-          </section>
+          {showReviews ? (
+            <section className="rounded-2xl border border-[#e5e7eb] p-5">
+              <Eyebrow>Employer feedback</Eyebrow>
+              {recentReviews.length ? (
+                <ul className="mt-3 space-y-4">
+                  {recentReviews.map((review, index) => (
+                    <li key={`${review.shiftDate}-${index}`} className="border-l-2 border-[#f59e0b] pl-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StarRating value={review.rating} size="sm" />
+                        <span className="text-[13px] text-[#6b7280]">
+                          {review.companyName} · {formatMytDate(review.shiftDate)}
+                        </span>
+                      </div>
+                      {review.comment ? <p className="mt-1 text-sm text-[#374151]">“{review.comment}”</p> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-sm text-[#9ca3af]">No published reviews yet.</p>
+              )}
+            </section>
+          ) : null}
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <section className="rounded-[20px] border border-[#e5e7eb] p-5">
-            <Eyebrow>Endorsements</Eyebrow>
-            <div className="mt-3">
-              {endorsements.length ? (
-                <HBarList
-                  ariaLabel="Endorsements from employers"
-                  rows={endorsements.slice(0, 8).map((item) => ({ label: item.tag, value: item.count, display: `×${item.count}` }))}
-                />
-              ) : (
-                <p className="text-sm text-[#9ca3af]">No endorsements yet.</p>
-              )}
-            </div>
-          </section>
-          <section className="rounded-[20px] border border-[#e5e7eb] p-5">
-            <Eyebrow>Rating breakdown</Eyebrow>
-            <div className="mt-3">
-              <HBarList
-                ariaLabel="Employer ratings by star"
-                rows={passport.ratingDistribution.map((row) => ({ label: `${row.stars} ★`, value: row.count }))}
-              />
-            </div>
-          </section>
-          {categories.length ? (
+          {showReviews ? (
+            <>
+              <section className="rounded-[20px] border border-[#e5e7eb] p-5">
+                <Eyebrow>Endorsements</Eyebrow>
+                <div className="mt-3">
+                  {endorsements.length ? (
+                    <HBarList
+                      ariaLabel="Endorsements from employers"
+                      rows={endorsements.slice(0, 8).map((item) => ({ label: item.tag, value: item.count, display: `×${item.count}` }))}
+                    />
+                  ) : (
+                    <p className="text-sm text-[#9ca3af]">No endorsements yet.</p>
+                  )}
+                </div>
+              </section>
+              <section className="rounded-[20px] border border-[#e5e7eb] p-5">
+                <Eyebrow>Rating breakdown</Eyebrow>
+                <div className="mt-3">
+                  <HBarList
+                    ariaLabel="Employer ratings by star"
+                    rows={passport.ratingDistribution.map((row) => ({ label: `${row.stars} ★`, value: row.count }))}
+                  />
+                </div>
+              </section>
+            </>
+          ) : null}
+          {showHistory && categories.length ? (
             <section className="rounded-[20px] border border-[#e5e7eb] p-5">
               <Eyebrow>Experience by category</Eyebrow>
               <div className="mt-3">
@@ -224,20 +237,22 @@ export function PassportBody({ passport }: { passport: PublicPassportDto }) {
               </div>
             </section>
           ) : null}
-          <section className="space-y-4 rounded-[20px] border border-[#e5e7eb] p-5">
-            <div>
-              <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[#111827]">
-                <Wrench className="h-4 w-4 text-[#6b7280]" /> Skills
-              </p>
-              <ChipList items={worker.skills} empty="No skills listed." />
-            </div>
-            <div>
-              <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[#111827]">
-                <Languages className="h-4 w-4 text-[#6b7280]" /> Languages
-              </p>
-              <ChipList items={worker.languages} empty="No languages listed." />
-            </div>
-          </section>
+          {showSkills ? (
+            <section className="space-y-4 rounded-[20px] border border-[#e5e7eb] p-5">
+              <div>
+                <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[#111827]">
+                  <Wrench className="h-4 w-4 text-[#6b7280]" /> Skills
+                </p>
+                <ChipList items={worker.skills} empty="No skills listed." />
+              </div>
+              <div>
+                <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-[#111827]">
+                  <Languages className="h-4 w-4 text-[#6b7280]" /> Languages
+                </p>
+                <ChipList items={worker.languages} empty="No languages listed." />
+              </div>
+            </section>
+          ) : null}
           <p className="px-1 text-xs text-[#9ca3af]">
             Member since {formatMytDate(worker.memberSince)}. Shifts and hours count only PIC-verified attendance.
           </p>
