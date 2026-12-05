@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import sharp from "sharp";
-import { getCurrentUser } from "@/backend/auth/session";
+import { getCurrentUser, invalidateUserCache } from "@/backend/auth/session";
 import { prisma } from "@/backend/db/prisma";
 import { fail, ok } from "@/backend/http/api-response";
 import {
@@ -46,6 +46,7 @@ export async function POST(request: NextRequest) {
       where: { id: user.id },
       data: { avatarUrl },
     });
+    invalidateUserCache(user.email);
 
     return ok({ avatarUrl });
   } catch (error) {

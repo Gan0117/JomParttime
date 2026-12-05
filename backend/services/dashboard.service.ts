@@ -57,7 +57,7 @@ export async function getWorkerDashboard(user: CurrentUser, now = new Date()): P
   const timelineEnd = new Date(timelineStart.getTime() + TIMELINE_DAYS * 24 * HOUR);
 
   const [calendar, pending, recent, reminderApps, passport, reviewable, mix, pendingInWindow, pendingCount] = await Promise.all([
-    getUnifiedWorkerCalendar(user.id, { from: timelineStart }),
+    getUnifiedWorkerCalendar(user.id, { from: timelineStart, workerProfileId: workerId }),
     prisma.application.findMany({
       where: { workerId, status: "PENDING", job: { startAt: { gt: now } } },
       include: { job: { select: applicationJobSelect } },

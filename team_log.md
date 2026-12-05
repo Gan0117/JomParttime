@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 20:33 MYT  
-**Current Sprint / Phase:** Multi-Date Employer Job Posting & Optional Fields (`feat/employer-multidate-job-post` → `main`)  
+**Last updated:** 2026-12-05 20:46 MYT  
+**Current Sprint / Phase:** Instant Routing & SSR Performance (`perf/instant-routing-and-ssr` → `main`)  
 **Build Status:** Passing (`npm test` 87/87, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -128,6 +128,21 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 20:46 MYT — Performance Engineer / Antigravity — Instant Routing & SSR Performance (`perf/instant-routing-and-ssr`)
+- **Branch:** `perf/instant-routing-and-ssr` → `main`
+- **Phase 1 Measured Bottlenecks (Live Supabase `ap-northeast-1` PgBouncer & Auth):**
+  - `getCurrentUser()` Auth JWKS fetch: Supabase project uses `ES256`, so `getClaims()` verifies locally via WebCrypto, **but** per-request `createSupabaseServerClient()` discarded GoTrueClient's in-memory JWKS cache, forcing a `142ms` HTTPS JWKS fetch on every navigation (`315ms` warm / `737ms` cold if falling back to `/auth/v1/user`).
+  - `getCurrentUser()` Prisma lookup: `prisma.user.findUnique({ include: { workerProfile, employerProfile } })` took `758–770ms` warm (`1,444ms` cold) due to 2 sequential DB round-trips to Tokyo (`ap-northeast-1`). Total `getCurrentUser()` cost before page queries: **~900ms**.
+  - Redundant profile lookups across 6 services (`calendar.service.ts`, `capture.service.ts`, `attendance.service.ts`, `comcard.service.ts`, `telegram.service.ts`, `employer-bot.service.ts`, plus `dashboard.service.ts` → `getUnifiedWorkerCalendar`): each extra `workerProfile.findUnique` / `employerProfile.findUnique` added **+422ms** (`+758ms` for `getWorkerProfile`).
+  - Sibling `(dashboard)` route transitions had no per-route `loading.tsx` and no `<Suspense>` around DB awaits, freezing the previous page until 100% of the next page's DB queries finished.
+  - `/bot` (`app/bot/page.tsx`) sits outside `(dashboard)` per `AGENTS.md §5.3`, causing `AppShell` remounts on `/bot` transitions; `staleTimes.dynamic` was `20s`.
+- **Phase 2 Fixes Applied (Before → After):**
+  - **Auth + User Cache (`backend/auth/session.ts`):** Added 10-minute module-level JWKS cache passed via `getClaims(undefined, { jwks })` (with key-rotation retry + `getUser()` fallback) and bounded in-memory `CurrentUser` cache (`15s` TTL, max 200 entries, keyed by lowercased email). Exported `invalidateUserCache`, `invalidateUserCacheById`, and `clearUserCache`, wired into `updateWorkerProfile`, `uploadWorkerComCard`, `updateEmployerProfile`, `updatePassportSettings`, `POST /api/profile/avatar`, `unlinkWorkerTelegram`, `unlinkEmployerTelegram`, and Telegram webhook link/unlink handlers. Cuts warm `getCurrentUser()` from **~900ms → ~1ms**.
+  - **Eliminated Duplicate Profile Queries:** Added optional preloaded `workerProfileId` / `employerProfileId` / preloaded profile parameters to `getUnifiedWorkerCalendar`, `listWorkerCaptures`, `listWorkerAttendanceShifts`, `getWorkerAttendanceDetail`, `getWorkerProfile`, `getWorkerTelegramStatus`, `getEmployerTelegramStatus`, and `listEmployerBotJobs`, wired from `app/bot/page.tsx`, `app/(dashboard)/calendar/page.tsx`, `app/(dashboard)/profile/page.tsx`, `app/(dashboard)/attendance/page.tsx`, `app/(dashboard)/attendance/[applicationId]/page.tsx`, and `backend/services/dashboard.service.ts`. Saves **422–758ms** per route.
+  - **0ms Visual Transition (`PageSkeleton.tsx` + 11 per-route `loading.tsx` + `<Suspense>`):** Created shared `frontend/components/layout/PageSkeleton.tsx`, added `loading.tsx` to all 11 primary `(dashboard)` child routes, and wrapped DB-backed bodies in `<Suspense>` on `/marketplace`, `/calendar`, `/dashboard`, and `/reviews` so static titles/eyebrows paint instantaneously.
+  - **Optimistic Nav & Router Cache:** Added zero-effect `pending` active-tab highlight in `TopNav.tsx` and `MobileTabBar.tsx` (0ms tab highlight on click) and raised `experimental.staleTimes.dynamic` to `30s` in `next.config.ts` for instant repeat tab switching.
+- **Validation:** `npm test` (87/87), `npx tsc --noEmit` (0 errors), `npm run lint` (0 errors/warnings), `npm run build` (exit 0).
 
 ### 2026-12-05 20:33 MYT — P1 / Antigravity — Multi-Date Employer Job Posting & Optional Fields (`feat/employer-multidate-job-post`)
 - **Validation (`shared/validations/job.ts`):** Extended `createJobSchema` with optional `endDate` and `jobDates` (max 14 days), added `superRefine` validation rejecting `endDate < jobDate`, and ensured `address`, `dressCode`, and `instructions` remain optional (`""` normalised to `null`).

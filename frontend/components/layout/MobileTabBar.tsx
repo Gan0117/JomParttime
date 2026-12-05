@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/frontend/lib/utils";
@@ -16,6 +17,9 @@ import {
 export function MobileTabBar({ role }: { role: ShellRole }) {
   const pathname = usePathname();
   const view = useSearchParams().get("view");
+  const routeKey = `${pathname}?${view ?? ""}`;
+  const [pending, setPending] = useState<{ href: string; fromKey: string } | null>(null);
+  const pendingHref = pending && pending.fromKey === routeKey ? pending.href : null;
   const tabs = getTabItems(role);
 
   return (
@@ -25,7 +29,8 @@ export function MobileTabBar({ role }: { role: ShellRole }) {
     >
       <ul className="grid h-16" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
         {tabs.map((tab) => {
-          const active = isNavItemActive(pathname, tab.href, view);
+          const isCurrent = isNavItemActive(pathname, tab.href, view);
+          const active = pendingHref ? pendingHref === tab.href : isCurrent;
           const Icon = tab.icon;
           return (
             <li key={tab.href}>
@@ -33,6 +38,19 @@ export function MobileTabBar({ role }: { role: ShellRole }) {
                 href={tab.href}
                 prefetch={true}
                 aria-current={active ? "page" : undefined}
+                onClick={(event) => {
+                  if (
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey ||
+                    isCurrent
+                  ) {
+                    return;
+                  }
+                  setPending({ href: tab.href, fromKey: routeKey });
+                }}
                 className={cn(
                   "relative flex h-full min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium",
                   active ? "text-[#1d4ed8]" : "text-[#6b7280]"

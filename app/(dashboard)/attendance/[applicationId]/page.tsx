@@ -22,7 +22,11 @@ export default async function WorkerAttendanceDetailPage({
   }
 
   const { applicationId } = await params;
-  const detail = await getWorkerAttendanceDetail(user.id, applicationId);
+  const detail = await getWorkerAttendanceDetail(
+    user.id,
+    applicationId,
+    user.workerProfile?.id
+  );
 
   return (
     <main className="min-h-screen bg-white">

@@ -1,22 +1,49 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { Briefcase } from "lucide-react";
 import { getCurrentUser } from "@/backend/auth/session";
 import { listOpenJobs } from "@/backend/services/job.service";
+import { PageBodySkeleton } from "@/frontend/components/layout/PageSkeleton";
 import { JobCard } from "@/frontend/components/marketplace/JobCard";
 import { JobFilters, type JobFilterValues } from "@/frontend/components/marketplace/JobFilters";
-import { jobListQuerySchema } from "@/shared/validations/job";
+import { jobListQuerySchema, type JobListQuery } from "@/shared/validations/job";
 
 export const dynamic = "force-dynamic";
+
+async function MarketplaceResults({ query }: { query: JobListQuery }) {
+  const jobs = await listOpenJobs(query);
+
+  return (
+    <>
+      <p className="mt-6 text-sm text-[#6b7280]">
+        <span className="tabular-nums">{jobs.length}</span> {jobs.length === 1 ? "shift" : "shifts"} found
+      </p>
+
+      {jobs.length === 0 ? (
+        <div className="mt-4 rounded-[20px] border border-[#e5e7eb] p-10 text-center">
+          <Briefcase className="mx-auto h-8 w-8 text-[#9ca3af]" />
+          <h2 className="mt-3 font-heading text-lg font-semibold text-[#09090b]">No open shifts match</h2>
+          <p className="mt-1 text-sm text-[#6b7280]">Try clearing a filter or check back later.</p>
+        </div>
+      ) : (
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {jobs.map((job) => (
+            <JobCard key={job.id} job={job} href={`/marketplace/${job.id}`} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
 
 export default async function MarketplacePage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const user = await getCurrentUser();
+  const [user, raw] = await Promise.all([getCurrentUser(), searchParams]);
   if (!user) redirect("/login");
 
-  const raw = await searchParams;
   const filters: JobFilterValues = {};
   for (const key of [
     "q",
@@ -33,7 +60,7 @@ export default async function MarketplacePage({
     if (typeof value === "string" && value.trim()) filters[key] = value.trim();
   }
   const parsed = jobListQuerySchema.safeParse(filters);
-  const jobs = await listOpenJobs(parsed.success ? parsed.data : {});
+  const query = parsed.success ? parsed.data : {};
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
@@ -54,23 +81,16 @@ export default async function MarketplacePage({
         ) : null}
       </div>
 
-      <p className="mt-6 text-sm text-[#6b7280]">
-        <span className="tabular-nums">{jobs.length}</span> {jobs.length === 1 ? "shift" : "shifts"} found
-      </p>
-
-      {jobs.length === 0 ? (
-        <div className="mt-4 rounded-[20px] border border-[#e5e7eb] p-10 text-center">
-          <Briefcase className="mx-auto h-8 w-8 text-[#9ca3af]" />
-          <h2 className="mt-3 font-heading text-lg font-semibold text-[#09090b]">No open shifts match</h2>
-          <p className="mt-1 text-sm text-[#6b7280]">Try clearing a filter or check back later.</p>
-        </div>
-      ) : (
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {jobs.map((job) => (
-            <JobCard key={job.id} job={job} href={`/marketplace/${job.id}`} />
-          ))}
-        </div>
-      )}
+      <Suspense
+        key={JSON.stringify(query)}
+        fallback={
+          <div className="mt-6">
+            <PageBodySkeleton variant="grid" />
+          </div>
+        }
+      >
+        <MarketplaceResults query={query} />
+      </Suspense>
     </main>
   );
 }

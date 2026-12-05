@@ -27,8 +27,8 @@ export default async function BotPage() {
 
   if (user.role === "EMPLOYER") {
     const [telegram, jobs] = await Promise.all([
-      getEmployerTelegramStatus(user.id),
-      listEmployerBotJobs(user.id),
+      getEmployerTelegramStatus(user.id, user.employerProfile),
+      listEmployerBotJobs(user.id, user.employerProfile?.id),
     ]);
 
     return (
@@ -45,8 +45,8 @@ export default async function BotPage() {
   }
 
   const [captures, telegramStatus] = await Promise.all([
-    listWorkerCaptures(user.id),
-    getWorkerTelegramStatus(user.id),
+    listWorkerCaptures(user.id, user.workerProfile?.id),
+    getWorkerTelegramStatus(user.id, user.workerProfile),
   ]);
 
   return (

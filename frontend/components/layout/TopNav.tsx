@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/frontend/lib/utils";
@@ -26,6 +27,9 @@ interface TopNavProps {
 export function TopNav({ role, displayName, subtitle }: TopNavProps) {
   const pathname = usePathname();
   const view = useSearchParams().get("view");
+  const routeKey = `${pathname}?${view ?? ""}`;
+  const [pending, setPending] = useState<{ href: string; fromKey: string } | null>(null);
+  const pendingHref = pending && pending.fromKey === routeKey ? pending.href : null;
   const items = getNavItems(role);
 
   return (
@@ -35,7 +39,8 @@ export function TopNav({ role, displayName, subtitle }: TopNavProps) {
 
         <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-0.5 md:flex">
           {items.map((item) => {
-            const active = isNavItemActive(pathname, item.href, view);
+            const isCurrent = isNavItemActive(pathname, item.href, view);
+            const active = pendingHref ? pendingHref === item.href : isCurrent;
             const Icon = item.icon;
             return (
               <Link
@@ -44,6 +49,19 @@ export function TopNav({ role, displayName, subtitle }: TopNavProps) {
                 prefetch={true}
                 title={item.label}
                 aria-current={active ? "page" : undefined}
+                onClick={(event) => {
+                  if (
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey ||
+                    isCurrent
+                  ) {
+                    return;
+                  }
+                  setPending({ href: item.href, fromKey: routeKey });
+                }}
                 className={cn(
                   "inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors",
                   active

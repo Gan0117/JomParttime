@@ -1,5 +1,5 @@
 import "server-only";
-import type { CurrentUser } from "@/backend/auth/session";
+import { invalidateUserCache, type CurrentUser } from "@/backend/auth/session";
 import { assertEmployerProfile } from "@/backend/auth/permissions";
 import { prisma } from "@/backend/db/prisma";
 import type { EmployerProfileDto, UpdateEmployerProfileInput } from "@/shared/validations/job";
@@ -56,5 +56,6 @@ export async function updateEmployerProfile(
     }),
   ]);
 
+  invalidateUserCache(user.email);
   return toDto(updatedUser, updatedProfile);
 }

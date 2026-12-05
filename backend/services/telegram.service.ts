@@ -1,7 +1,11 @@
 import "server-only";
 import crypto from "node:crypto";
 import { Prisma } from "@prisma/client";
-import { AuthError } from "@/backend/auth/session";
+import {
+  AuthError,
+  clearUserCache,
+  invalidateUserCacheById,
+} from "@/backend/auth/session";
 import { prisma } from "@/backend/db/prisma";
 import {
   detectCaptureConflicts,
@@ -94,16 +98,24 @@ export async function sendTelegramMessage(
   }
 }
 
-export async function getWorkerTelegramStatus(userId: string): Promise<{
+export async function getWorkerTelegramStatus(
+  userId: string,
+  preloadedProfile?: {
+    passportToken: string;
+    telegramChatId: string | null;
+  } | null
+): Promise<{
   connected: boolean;
   botUsername: string | null;
   deepLink: string | null;
   linkCommand: string;
 }> {
-  const worker = await prisma.workerProfile.findUnique({
-    where: { userId },
-    select: { passportToken: true, telegramChatId: true },
-  });
+  const worker =
+    preloadedProfile ??
+    (await prisma.workerProfile.findUnique({
+      where: { userId },
+      select: { passportToken: true, telegramChatId: true },
+    }));
 
   if (!worker) {
     throw new AuthError("FORBIDDEN", "Worker profile not found.", 403);
@@ -141,6 +153,7 @@ export async function unlinkWorkerTelegram(userId: string): Promise<{
     where: { id: worker.id },
     data: { telegramChatId: null },
   });
+  invalidateUserCacheById(userId);
 
   return { connected: false };
 }
@@ -201,6 +214,7 @@ export async function handleTelegramUpdate(
       where: { id: employer.id },
       data: { telegramChatId: chatIdStr },
     });
+    clearUserCache();
 
     await sendTelegramMessage(
       chatIdStr,
@@ -233,6 +247,7 @@ export async function handleTelegramUpdate(
       where: { id: worker.id },
       data: { telegramChatId: chatIdStr },
     });
+    clearUserCache();
 
     await sendTelegramMessage(
       chatIdStr,
@@ -252,6 +267,7 @@ export async function handleTelegramUpdate(
         data: { telegramChatId: null },
       }),
     ]);
+    clearUserCache();
 
     await sendTelegramMessage(
       chatIdStr,

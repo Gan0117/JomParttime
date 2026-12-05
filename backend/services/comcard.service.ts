@@ -1,6 +1,11 @@
 import "server-only";
 import sharp from "sharp";
-import { AuthError } from "@/backend/auth/session";
+import {
+  AuthError,
+  invalidateUserCache,
+  invalidateUserCacheById,
+  type CurrentUser,
+} from "@/backend/auth/session";
 import { prisma } from "@/backend/db/prisma";
 import {
   extractComCardWithIlmu,
@@ -66,12 +71,16 @@ function toWorkerProfileDto(
 }
 
 export async function getWorkerProfile(
-  userId: string
+  userId: string,
+  preloadedUser?: CurrentUser | null
 ): Promise<WorkerProfileDto> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    include: { workerProfile: true },
-  });
+  const user =
+    preloadedUser && preloadedUser.id === userId && preloadedUser.workerProfile
+      ? preloadedUser
+      : await prisma.user.findUnique({
+          where: { id: userId },
+          include: { workerProfile: true },
+        });
 
   if (!user || !user.workerProfile) {
     throw new AuthError("NOT_FOUND", "Worker profile not found.", 404);
@@ -122,6 +131,8 @@ export async function updateWorkerProfile(
     include: { workerProfile: true },
   });
 
+  invalidateUserCache(updated.email);
+
   const comCardSignedUrl = updated.workerProfile?.comCardUrl
     ? await createSignedFileUrl(
         STORAGE_BUCKETS.COMCARDS,
@@ -160,6 +171,7 @@ export async function uploadWorkerComCard(
     where: { id: profile.id },
     data: { comCardUrl: storagePath },
   });
+  invalidateUserCacheById(userId);
 
   const signedUrl = await createSignedFileUrl(
     STORAGE_BUCKETS.COMCARDS,

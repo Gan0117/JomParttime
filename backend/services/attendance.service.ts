@@ -125,20 +125,25 @@ async function toAttendanceDetailDto(app: {
 }
 
 export async function listWorkerAttendanceShifts(
-  userId: string
+  userId: string,
+  workerProfileId?: string
 ): Promise<AttendanceDetailDto[]> {
-  const worker = await prisma.workerProfile.findUnique({
-    where: { userId },
-    select: { id: true },
-  });
+  let resolvedWorkerId = workerProfileId;
+  if (!resolvedWorkerId) {
+    const worker = await prisma.workerProfile.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
 
-  if (!worker) {
-    throw new AuthError("FORBIDDEN", "Worker profile not found.", 403);
+    if (!worker) {
+      throw new AuthError("FORBIDDEN", "Worker profile not found.", 403);
+    }
+    resolvedWorkerId = worker.id;
   }
 
   const applications = await prisma.application.findMany({
     where: {
-      workerId: worker.id,
+      workerId: resolvedWorkerId,
       status: "ACCEPTED",
     },
     include: {
@@ -159,15 +164,20 @@ export async function listWorkerAttendanceShifts(
 
 export async function getWorkerAttendanceDetail(
   userId: string,
-  applicationId: string
+  applicationId: string,
+  workerProfileId?: string
 ): Promise<AttendanceDetailDto> {
-  const worker = await prisma.workerProfile.findUnique({
-    where: { userId },
-    select: { id: true },
-  });
+  let resolvedWorkerId = workerProfileId;
+  if (!resolvedWorkerId) {
+    const worker = await prisma.workerProfile.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
 
-  if (!worker) {
-    throw new AuthError("FORBIDDEN", "Worker profile not found.", 403);
+    if (!worker) {
+      throw new AuthError("FORBIDDEN", "Worker profile not found.", 403);
+    }
+    resolvedWorkerId = worker.id;
   }
 
   const application = await prisma.application.findUnique({
@@ -186,7 +196,7 @@ export async function getWorkerAttendanceDetail(
     throw new AuthError("NOT_FOUND", "Shift application not found.", 404);
   }
 
-  if (application.workerId !== worker.id) {
+  if (application.workerId !== resolvedWorkerId) {
     throw new AuthError("FORBIDDEN", "You do not own this application.", 403);
   }
 

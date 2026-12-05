@@ -1,5 +1,5 @@
 import "server-only";
-import { AuthError, type CurrentUser } from "@/backend/auth/session";
+import { AuthError, invalidateUserCache, type CurrentUser } from "@/backend/auth/session";
 import { prisma } from "@/backend/db/prisma";
 import { averageRating, countEndorsements } from "@/shared/lib/review-rules";
 import {
@@ -185,6 +185,7 @@ export async function updatePassportSettings(
       passportShowHistory: true,
     },
   });
+  invalidateUserCache(user.email);
   return {
     isPublic: updated.isPassportPublic,
     visibility: {
