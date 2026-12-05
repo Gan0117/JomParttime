@@ -63,3 +63,39 @@ export async function requireRole(
 
   return user;
 }
+
+export function isModerator(user: Pick<CurrentUser, "email"> | null): boolean {
+  if (!user?.email) {
+    return false;
+  }
+
+  const raw = process.env.MODERATOR_EMAILS;
+  if (!raw) {
+    return false;
+  }
+
+  const allowed = raw
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+
+  return allowed.includes(user.email.toLowerCase());
+}
+
+export async function requireModerator(): Promise<CurrentUser> {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    throw new AuthError("UNAUTHORIZED", "Authentication required.", 401);
+  }
+
+  if (!isModerator(user)) {
+    throw new AuthError(
+      "FORBIDDEN",
+      "Moderator access required.",
+      403
+    );
+  }
+
+  return user;
+}

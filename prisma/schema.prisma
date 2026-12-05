@@ -65,6 +65,13 @@ enum ReviewDirection {
   EMPLOYER_TO_WORKER
 }
 
+enum ReviewModerationStatus {
+  NONE
+  PENDING
+  UPHELD
+  REMOVED
+}
+
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
@@ -94,9 +101,12 @@ model WorkerProfile {
   comCardUrl       String?
   resumeUrl        String?
   portfolioUrls    String[] @default([])
-  passportToken    String   @unique @default(cuid())
-  isPassportPublic Boolean  @default(true)
-  telegramChatId   String?  @unique
+  passportToken       String   @unique @default(cuid())
+  isPassportPublic    Boolean  @default(true)
+  passportShowSkills  Boolean  @default(true)
+  passportShowReviews Boolean  @default(true)
+  passportShowHistory Boolean  @default(true)
+  telegramChatId      String?  @unique
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -248,10 +258,17 @@ model Review {
   direction     ReviewDirection
   rating        Int
   tags          String[]        @default([])
-  comment       String?
-  isPublished   Boolean         @default(true)
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
+  comment           String?
+  isPublished       Boolean                @default(true)
+  reportedAt        DateTime?
+  reportedByUserId  String?
+  reportReason      String?
+  moderationStatus  ReviewModerationStatus @default(NONE)
+  moderatedAt       DateTime?
+  moderatedByUserId String?
+  moderationNote    String?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
 
   attendance  Attendance      @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
   application Application     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
@@ -262,4 +279,5 @@ model Review {
   @@index([workerId, isPublished])
   @@index([employerId, isPublished])
   @@index([attendanceId])
+  @@index([moderationStatus])
 }
