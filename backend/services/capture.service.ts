@@ -549,10 +549,13 @@ export async function updateCapture(
 export async function confirmCapture(
   userId: string,
   captureId: string,
-  editedFields?: EditableCaptureFields
+  editedFields?: EditableCaptureFields,
+  excludeBatchIds: string[] = []
 ): Promise<{
   capture: JobCaptureDto;
   conflicts: ScheduleConflictItem[];
+  autoDeclined: Array<{ id: string; title: string }>;
+  autoDeclinedIds: string[];
 }> {
   const workerId = await getWorkerProfileIdOrThrow(userId);
   const existing = await prisma.jobCapture.findUnique({
@@ -628,23 +631,45 @@ export async function confirmCapture(
     },
   });
 
-  // First-come-first-serve: when this capture is CONFIRMED, flag any other overlapping PENDING_CONFIRMATION captures as CONFLICTED
+  // Rule 1 & Rule 2: Mutual exclusion for overlapping external captures
+  const autoDeclined: Array<{ id: string; title: string }> = [];
   if (nextStatus === "CONFIRMED") {
-    await prisma.jobCapture.updateMany({
+    const excludedIds = Array.from(new Set([captureId, ...excludeBatchIds]));
+    const overlappingPending = await prisma.jobCapture.findMany({
       where: {
         workerId,
-        id: { not: captureId },
-        commitmentStatus: "PENDING_CONFIRMATION",
+        id: { notIn: excludedIds },
+        commitmentStatus: { in: ["PENDING_CONFIRMATION", "CONFLICTED"] },
         startAt: { not: null, lt: resolvedTimes.endAt },
         endAt: { not: null, gt: resolvedTimes.startAt },
       },
-      data: { commitmentStatus: "CONFLICTED" },
+      select: { id: true, jobTitle: true },
     });
+
+    if (overlappingPending.length > 0) {
+      const declineIds = overlappingPending.map((item) => item.id);
+      await prisma.jobCapture.updateMany({
+        where: {
+          workerId,
+          id: { in: declineIds },
+        },
+        data: { commitmentStatus: "CANCELLED" },
+      });
+
+      for (const item of overlappingPending) {
+        autoDeclined.push({
+          id: item.id,
+          title: item.jobTitle ?? "Untitled Shift",
+        });
+      }
+    }
   }
 
   return {
     capture: toJobCaptureDto(updated),
     conflicts,
+    autoDeclined,
+    autoDeclinedIds: autoDeclined.map((item) => item.id),
   };
 }
 
@@ -732,20 +757,36 @@ export async function batchConfirmCaptures(
 ): Promise<{
   captures: JobCaptureDto[];
   conflicts: ScheduleConflictItem[];
+  autoDeclined: Array<{ id: string; title: string }>;
+  autoDeclinedIds: string[];
 }> {
   const workerId = await getWorkerProfileIdOrThrow(userId);
   const owned = await getOwnedBatchCaptures(workerId, ids);
+  const ownedIds = owned.map((c) => c.id);
 
   const updatedList: JobCaptureDto[] = [];
   const allConflicts: ScheduleConflictItem[] = [];
+  const autoDeclinedMap = new Map<string, string>();
 
   for (const item of owned) {
-    const res = await confirmCapture(userId, item.id);
+    const res = await confirmCapture(userId, item.id, undefined, ownedIds);
     updatedList.push(res.capture);
     allConflicts.push(...res.conflicts);
+    for (const declined of res.autoDeclined) {
+      autoDeclinedMap.set(declined.id, declined.title);
+    }
   }
 
-  return { captures: updatedList, conflicts: allConflicts };
+  const autoDeclined = Array.from(autoDeclinedMap.entries()).map(
+    ([id, title]) => ({ id, title })
+  );
+
+  return {
+    captures: updatedList,
+    conflicts: allConflicts,
+    autoDeclined,
+    autoDeclinedIds: autoDeclined.map((d) => d.id),
+  };
 }
 
 export async function batchCancelCaptures(
@@ -779,12 +820,16 @@ export async function batchUpdateCaptures(
 ): Promise<{
   captures: JobCaptureDto[];
   conflicts: ScheduleConflictItem[];
+  autoDeclined: Array<{ id: string; title: string }>;
+  autoDeclinedIds: string[];
 }> {
   const workerId = await getWorkerProfileIdOrThrow(userId);
   const owned = await getOwnedBatchCaptures(workerId, ids);
+  const ownedIds = owned.map((c) => c.id);
 
   const updatedList: JobCaptureDto[] = [];
   const allConflicts: ScheduleConflictItem[] = [];
+  const autoDeclinedMap = new Map<string, string>();
 
   for (const item of owned) {
     const targetDateStr =
@@ -855,15 +900,32 @@ export async function batchUpdateCaptures(
     });
 
     if (confirmAfter) {
-      const confirmed = await confirmCapture(userId, updated.id);
+      const confirmed = await confirmCapture(
+        userId,
+        updated.id,
+        undefined,
+        ownedIds
+      );
       updatedList.push(confirmed.capture);
       allConflicts.push(...confirmed.conflicts);
+      for (const declined of confirmed.autoDeclined) {
+        autoDeclinedMap.set(declined.id, declined.title);
+      }
     } else {
       updatedList.push(toJobCaptureDto(updated));
     }
   }
 
-  return { captures: updatedList, conflicts: allConflicts };
+  const autoDeclined = Array.from(autoDeclinedMap.entries()).map(
+    ([id, title]) => ({ id, title })
+  );
+
+  return {
+    captures: updatedList,
+    conflicts: allConflicts,
+    autoDeclined,
+    autoDeclinedIds: autoDeclined.map((d) => d.id),
+  };
 }
 
 export { IlmuServiceError };
