@@ -158,9 +158,18 @@ export async function getUnifiedWorkerCalendar(
         ...(options?.from ? { job: { endAt: { gte: options.from } } } : {}),
         ...(options?.to ? { job: { startAt: { lte: options.to } } } : {}),
       },
-      include: {
+      select: {
+        id: true,
         job: {
-          include: {
+          select: {
+            id: true,
+            title: true,
+            venue: true,
+            startAt: true,
+            endAt: true,
+            hourlyRate: true,
+            dressCode: true,
+            instructions: true,
             employer: {
               select: { companyName: true },
             },
@@ -176,6 +185,18 @@ export async function getUnifiedWorkerCalendar(
         endAt: { not: null },
         ...(options?.from ? { endAt: { gte: options.from } } : {}),
         ...(options?.to ? { startAt: { lte: options.to } } : {}),
+      },
+      select: {
+        id: true,
+        jobTitle: true,
+        companyName: true,
+        venue: true,
+        startAt: true,
+        endAt: true,
+        hourlyRate: true,
+        dressCode: true,
+        reportingInstructions: true,
+        commitmentStatus: true,
       },
     }),
   ]);

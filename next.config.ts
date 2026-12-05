@@ -17,6 +17,12 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["sharp"],
+  experimental: {
+    staleTimes: {
+      dynamic: 20, // 20s client router cache for rapid tab switching
+      static: 180,
+    },
+  },
   async headers() {
     return [
       {

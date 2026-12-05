@@ -83,9 +83,12 @@ export async function getWorkerDashboard(user: CurrentUser, now = new Date()): P
       orderBy: { job: { startAt: "asc" } },
     }),
     getMyPassport(user),
-    prisma.attendance.findMany({
-      where: { workerId, status: { in: ["CHECKED_OUT", "VERIFIED"] } },
-      select: { reviews: { where: { direction: "WORKER_TO_EMPLOYER" }, select: { id: true } } },
+    prisma.attendance.count({
+      where: {
+        workerId,
+        status: { in: ["CHECKED_OUT", "VERIFIED"] },
+        reviews: { none: { direction: "WORKER_TO_EMPLOYER" } },
+      },
     }),
     prisma.application.groupBy({ by: ["status"], where: { workerId }, _count: { _all: true } }),
     prisma.application.findMany({
@@ -168,7 +171,7 @@ export async function getWorkerDashboard(user: CurrentUser, now = new Date()): P
       pendingApplications: pendingCount,
       verifiedHours: passport.reputation.verifiedHours,
       completedShifts: passport.reputation.completedShifts,
-      reviewsToGive: reviewable.filter((attendance) => attendance.reviews.length === 0).length,
+      reviewsToGive: reviewable,
     },
     passport: { completion: passport.completion, isPublic: passport.isPublic, publicPath: passport.publicPath },
   };
@@ -218,9 +221,12 @@ export async function getEmployerDashboard(user: CurrentUser, now = new Date()):
       prisma.attendance.count({
         where: { status: "CHECKED_OUT", verificationStatus: "PENDING", application: { job: ownJob } },
       }),
-      prisma.attendance.findMany({
-        where: { status: { in: ["CHECKED_OUT", "VERIFIED"] }, application: { job: ownJob } },
-        select: { reviews: { where: { direction: "EMPLOYER_TO_WORKER" }, select: { id: true } } },
+      prisma.attendance.count({
+        where: {
+          status: { in: ["CHECKED_OUT", "VERIFIED"] },
+          application: { job: ownJob },
+          reviews: { none: { direction: "EMPLOYER_TO_WORKER" } },
+        },
       }),
       listEmployerReviews(employerId, 3),
       prisma.application.count({ where: { job: ownJob, status: "ACCEPTED" } }),
@@ -246,7 +252,7 @@ export async function getEmployerDashboard(user: CurrentUser, now = new Date()):
       pendingApplications,
       selectedWorkers,
       pendingVerifications: verificationCount,
-      reviewsToGive: reviewable.filter((attendance) => attendance.reviews.length === 0).length,
+      reviewsToGive: reviewable,
     },
     upcomingJobs: upcoming.map((job) => ({
       jobId: job.id,

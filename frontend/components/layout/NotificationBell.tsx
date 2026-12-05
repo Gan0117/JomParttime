@@ -9,7 +9,17 @@ import type { ShellRole } from "@/frontend/components/layout/nav-config";
 import type { NotificationFeedDto, NotificationItem, NotificationTone } from "@/shared/validations/notification";
 
 const POLL_MS = 60_000;
+const CACHE_TTL_MS = 30_000;
+const INITIAL_DEFER_MS = 600;
 const MAX_SEEN = 300;
+
+let feedCache: { role: ShellRole; fetchedAt: number; feed: NotificationFeedDto } | null = null;
+
+function getFreshCache(role: ShellRole): NotificationFeedDto | null {
+  if (!feedCache || feedCache.role !== role) return null;
+  if (Date.now() - feedCache.fetchedAt >= CACHE_TTL_MS) return null;
+  return feedCache.feed;
+}
 
 const TONE: Record<NotificationTone, { icon: LucideIcon; className: string }> = {
   verified: { icon: CheckCircle2, className: "bg-[#ecfdf5] text-[#047857]" },
@@ -55,39 +65,55 @@ function timeAgo(iso: string, now: number): string {
  * read state in this browser, and links every item to the page that acts on it.
  */
 export function NotificationBell({ role }: { role: ShellRole }) {
+  const cached = getFreshCache(role);
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<NotificationItem[] | null>(null);
+  const [items, setItems] = useState<NotificationItem[] | null>(() => cached?.items ?? null);
   const [failed, setFailed] = useState(false);
-  const [seen, setSeen] = useState<Set<string>>(() => new Set());
-  const [now, setNow] = useState(0);
+  const [seen, setSeen] = useState<Set<string>>(() => (cached ? readSeen(role) : new Set()));
+  const [now, setNow] = useState(() => (cached ? Date.parse(cached.generatedAt) : 0));
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const feed = await apiClient<NotificationFeedDto>("/api/notifications");
-      // Re-read on every poll so other tabs' "mark read" carries over.
-      setSeen(readSeen(role));
-      setItems(feed.items);
-      setNow(Date.parse(feed.generatedAt));
-      setFailed(false);
-    } catch {
-      setFailed(true);
-    }
-  }, [role]);
+  const load = useCallback(
+    async (force = false) => {
+      if (!force) {
+        const fresh = getFreshCache(role);
+        if (fresh) {
+          setSeen(readSeen(role));
+          setItems(fresh.items);
+          setNow(Date.parse(fresh.generatedAt));
+          setFailed(false);
+          return;
+        }
+      }
+      try {
+        const feed = await apiClient<NotificationFeedDto>("/api/notifications");
+        feedCache = { role, fetchedAt: Date.now(), feed };
+        // Re-read on every poll so other tabs' "mark read" carries over.
+        setSeen(readSeen(role));
+        setItems(feed.items);
+        setNow(Date.parse(feed.generatedAt));
+        setFailed(false);
+      } catch {
+        setFailed(true);
+      }
+    },
+    [role]
+  );
 
   useEffect(() => {
-    const first = window.setTimeout(() => void load(), 0);
-    const timer = window.setInterval(() => void load(), POLL_MS);
+    const hasFresh = Boolean(getFreshCache(role));
+    const first = hasFresh ? null : window.setTimeout(() => void load(false), INITIAL_DEFER_MS);
+    const timer = window.setInterval(() => void load(true), POLL_MS);
     function onVisible() {
-      if (document.visibilityState === "visible") void load();
+      if (document.visibilityState === "visible") void load(false);
     }
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      window.clearTimeout(first);
+      if (first !== null) window.clearTimeout(first);
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [load]);
+  }, [load, role]);
 
   useEffect(() => {
     if (!open) return;
@@ -115,7 +141,7 @@ export function NotificationBell({ role }: { role: ShellRole }) {
   }
 
   function toggle() {
-    if (!open) void load();
+    if (!open) void load(true);
     setOpen((value) => !value);
   }
 

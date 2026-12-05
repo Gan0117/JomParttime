@@ -31,6 +31,7 @@ export function MobileTabBar({ role }: { role: ShellRole }) {
             <li key={tab.href}>
               <Link
                 href={tab.href}
+                prefetch={true}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "relative flex h-full min-h-[44px] flex-col items-center justify-center gap-1 text-[11px] font-medium",
