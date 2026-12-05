@@ -1,3 +1,8 @@
+import type {
+  PassportVisibilitySettings,
+  PublicPassportDto,
+} from "@/shared/validations/passport";
+
 /**
  * Pure Public Work Passport rules (P2-T4). No I/O — safe for tests, backend and frontend.
  * Added by P2 as a new file; P1 owns `shared/*` (see team_log.md).
@@ -60,4 +65,36 @@ export function getPassportCompletion(input: PassportCompletionInput): PassportC
   ];
   const done = items.filter((item) => item.done).length;
   return { percent: Math.round((done / items.length) * 100), items };
+}
+
+/**
+ * Server-side redaction of hidden public passport sections (FR-08.8).
+ * Keeps top-level reputation metrics intact while stripping hidden section arrays.
+ */
+export function redactPassportSections(
+  passport: PublicPassportDto,
+  visibility: PassportVisibilitySettings
+): PublicPassportDto {
+  return {
+    ...passport,
+    worker: visibility.showSkills
+      ? passport.worker
+      : {
+          ...passport.worker,
+          skills: [],
+          languages: [],
+        },
+    endorsements: visibility.showReviews ? passport.endorsements : [],
+    recentReviews: visibility.showReviews ? passport.recentReviews : [],
+    ratingDistribution: visibility.showReviews ? passport.ratingDistribution : [],
+    history: visibility.showHistory ? passport.history : [],
+    monthlyHours: visibility.showHistory ? passport.monthlyHours : [],
+    networkShifts: visibility.showHistory ? passport.networkShifts : [],
+    categories: visibility.showHistory ? passport.categories : [],
+    visibility: {
+      showSkills: visibility.showSkills,
+      showReviews: visibility.showReviews,
+      showHistory: visibility.showHistory,
+    },
+  };
 }

@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 10:53 MYT  
-**Current Sprint / Phase:** P1 Schema & Auth Support for `FR-08.8` & `FR-07.10/11` (`feat/p1-passport-sections-review-moderation-schema` → `main`)  
+**Last updated:** 2026-12-05 10:57 MYT  
+**Current Sprint / Phase:** P2 `FR-08.8` Public Passport Section Visibility (`feat/p2-passport-section-visibility` → `main`)  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -44,6 +44,10 @@
 - **Supabase Dashboard:** Ensure email confirmation is disabled for MVP and private Storage buckets `comcards` and `attendance` are created.
 
 ## 5. API, Schema & Environment Changes
+- **Public Passport Section Visibility (`FR-08.8`, P2):**
+  - `shared/validations/passport.ts`: Extended `updatePassportSettingsSchema` for partial updates (`isPassportPublic?`, `showSkills?`, `showReviews?`, `showHistory?` with at-least-one refinement); added `visibility: PassportVisibilitySettings` to `PublicPassportDto` / `MyPassportDto`.
+  - `shared/lib/passport-rules.ts`: Added `redactPassportSections(passport, visibility)` pure server-side redaction helper.
+  - `backend/services/passport.service.ts`: Persisted `passportShowSkills`, `passportShowReviews`, `passportShowHistory` in `updatePassportSettings`; applied `redactPassportSections` in `getPublicPassport` so hidden sections never leak in public JSON/RSC payloads.
 - **Passport Section Visibility & Review Moderation Schema/Auth (`FR-08.8`, `FR-07.10/11`, P1):**
   - `prisma/schema.prisma`: Added `passportShowSkills`, `passportShowReviews`, `passportShowHistory` (`Boolean @default(true)`) on `WorkerProfile`; added `ReviewModerationStatus` enum (`NONE`, `PENDING`, `UPHELD`, `REMOVED`); added `reportedAt`, `reportedByUserId`, `reportReason`, `moderationStatus`, `moderatedAt`, `moderatedByUserId`, `moderationNote`, and `@@index([moderationStatus])` on `Review`; deployed migration `20261205105300_add_passport_sections_and_review_moderation`.
   - `backend/auth/session.ts`: Exported `isModerator(user)` and `requireModerator()` reading `MODERATOR_EMAILS`.
@@ -119,6 +123,14 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 10:57 MYT — P2 / Antigravity — `FR-08.8` Public Passport Section Visibility Controls
+- **Branch:** `feat/p2-passport-section-visibility` → `main`
+- **Implemented:** Extended `updatePassportSettingsSchema` for partial section toggles and added `visibility` to `PublicPassportDto` / `MyPassportDto`; added `redactPassportSections` pure helper; updated `passport.service.ts` to persist `passportShowSkills`/`passportShowReviews`/`passportShowHistory` and strip hidden sections server-side in `getPublicPassport`; added 3 section `Switch` controls in `PassportSettingsCard.tsx` (disabled when private) and conditional section rendering in `PassportView.tsx`; added unit tests in `tests/passport.test.ts`.
+- **Files Created:** `tests/passport.test.ts`.
+- **Files Modified:** `shared/validations/passport.ts`, `shared/lib/passport-rules.ts`, `backend/services/passport.service.ts`, `frontend/components/passport/PassportSettingsCard.tsx`, `frontend/components/passport/PassportView.tsx`, `app/(dashboard)/passport/page.tsx`, `team_log.md`.
+- **API / Schema / Env Changes:** Extended `PATCH /api/passport/settings` and `GET /api/passport/{me,public/[token]}` with `visibility` controls (`showSkills`, `showReviews`, `showHistory`).
+- **Validation:** `npm test` (75/75 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-05 10:53 MYT — P1 / Antigravity — Schema & Auth Support for `FR-08.8` & `FR-07.10/11`
 - **Branch:** `feat/p1-passport-sections-review-moderation-schema` → `main`

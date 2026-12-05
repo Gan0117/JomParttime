@@ -22,7 +22,11 @@ export default async function MyPassportPage() {
         your link.
       </p>
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-        <PassportSettingsCard isPublic={passport.isPublic} publicPath={passport.publicPath} />
+        <PassportSettingsCard
+          isPublic={passport.isPublic}
+          visibility={passport.visibility}
+          publicPath={passport.publicPath}
+        />
         <PassportCompletionCard completion={passport.completion} />
       </div>
       <PassportHeroCard passport={passport} />

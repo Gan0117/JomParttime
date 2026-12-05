@@ -2,10 +2,16 @@ import "server-only";
 import { AuthError, type CurrentUser } from "@/backend/auth/session";
 import { prisma } from "@/backend/db/prisma";
 import { averageRating, countEndorsements } from "@/shared/lib/review-rules";
-import { countCategories, getPassportCompletion, sumVerifiedHours } from "@/shared/lib/passport-rules";
+import {
+  countCategories,
+  getPassportCompletion,
+  redactPassportSections,
+  sumVerifiedHours,
+} from "@/shared/lib/passport-rules";
 import { bucketByMonth, ratingDistribution } from "@/shared/lib/viz-math";
 import type {
   MyPassportDto,
+  PassportVisibilitySettings,
   PublicPassportDto,
   UpdatePassportSettingsInput,
 } from "@/shared/validations/passport";
@@ -32,6 +38,9 @@ async function buildPassport(workerProfileId: string): Promise<PublicPassportDto
         bio: true,
         skills: true,
         languages: true,
+        passportShowSkills: true,
+        passportShowReviews: true,
+        passportShowHistory: true,
         createdAt: true,
         user: { select: { fullName: true, avatarUrl: true } },
       },
@@ -121,6 +130,11 @@ async function buildPassport(workerProfileId: string): Promise<PublicPassportDto
       category,
       hours,
     })),
+    visibility: {
+      showSkills: profile.passportShowSkills,
+      showReviews: profile.passportShowReviews,
+      showHistory: profile.passportShowHistory,
+    },
   };
 }
 
@@ -154,14 +168,31 @@ export async function getMyPassport(user: CurrentUser): Promise<MyPassportDto> {
 export async function updatePassportSettings(
   user: CurrentUser,
   input: UpdatePassportSettingsInput
-): Promise<{ isPublic: boolean }> {
+): Promise<{ isPublic: boolean; visibility: PassportVisibilitySettings }> {
   const profile = requireWorkerProfile(user);
   const updated = await prisma.workerProfile.update({
     where: { id: profile.id },
-    data: { isPassportPublic: input.isPassportPublic },
-    select: { isPassportPublic: true },
+    data: {
+      ...(input.isPassportPublic !== undefined ? { isPassportPublic: input.isPassportPublic } : {}),
+      ...(input.showSkills !== undefined ? { passportShowSkills: input.showSkills } : {}),
+      ...(input.showReviews !== undefined ? { passportShowReviews: input.showReviews } : {}),
+      ...(input.showHistory !== undefined ? { passportShowHistory: input.showHistory } : {}),
+    },
+    select: {
+      isPassportPublic: true,
+      passportShowSkills: true,
+      passportShowReviews: true,
+      passportShowHistory: true,
+    },
   });
-  return { isPublic: updated.isPassportPublic };
+  return {
+    isPublic: updated.isPassportPublic,
+    visibility: {
+      showSkills: updated.passportShowSkills,
+      showReviews: updated.passportShowReviews,
+      showHistory: updated.passportShowHistory,
+    },
+  };
 }
 
 /** Public lookup by opaque token. Private and unknown passports are indistinguishable (404). */
@@ -173,5 +204,6 @@ export async function getPublicPassport(token: string): Promise<PublicPassportDt
   if (!profile || !profile.isPassportPublic) {
     throw new AuthError("NOT_FOUND", "This Work Passport is private or does not exist.", 404);
   }
-  return buildPassport(profile.id);
+  const passport = await buildPassport(profile.id);
+  return redactPassportSections(passport, passport.visibility);
 }
