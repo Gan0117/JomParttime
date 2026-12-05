@@ -11,12 +11,15 @@ import {
   Loader2,
   MessageSquare,
   Pencil,
+  Search,
   Sparkles,
   Upload,
+  X,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/frontend/components/ui/button";
+import { Input } from "@/frontend/components/ui/input";
 import { Textarea } from "@/frontend/components/ui/textarea";
 import { CaptureEditDialog } from "@/frontend/components/bot/CaptureEditDialog";
 import { ExtractionPreviewCard } from "@/frontend/components/bot/ExtractionPreviewCard";
@@ -29,6 +32,7 @@ import { ApiClientError, apiClient } from "@/frontend/lib/api-client";
 import { cn } from "@/frontend/lib/utils";
 import {
   annotateCaptureGroupConflicts,
+  getCapturedDateFromDto,
   groupCapturesForDisplay,
   type CaptureGroupDto,
 } from "@/shared/lib/capture-grouping";
@@ -112,6 +116,11 @@ export function ChatCaptureInput({
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(
     {}
   );
+  const [filterQuery, setFilterQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState("ALL");
+  const [filterSource, setFilterSource] = useState("ALL");
+  const [filterMinWage, setFilterMinWage] = useState("");
+  const [filterDate, setFilterDate] = useState("");
 
   const groupedCaptures = useMemo(
     () => groupCapturesForDisplay(captures),
@@ -122,6 +131,65 @@ export function ChatCaptureInput({
     () => annotateCaptureGroupConflicts(groupedCaptures),
     [groupedCaptures]
   );
+
+  const hasActiveCaptureFilters = Boolean(
+    filterQuery.trim() ||
+      filterStatus !== "ALL" ||
+      filterSource !== "ALL" ||
+      filterMinWage.trim() ||
+      filterDate.trim()
+  );
+
+  const filteredCaptures = useMemo(() => {
+    const q = filterQuery.trim().toLowerCase();
+    const minWageNum =
+      filterMinWage.trim().length > 0 ? Number(filterMinWage.trim()) : null;
+
+    return groupedCaptures.filter((group) => {
+      const cap = group.primary;
+      if (q) {
+        const hay = [cap.jobTitle, cap.venue, cap.companyName]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (filterStatus !== "ALL" && cap.commitmentStatus !== filterStatus) {
+        return false;
+      }
+      if (filterSource !== "ALL" && cap.source !== filterSource) {
+        return false;
+      }
+      if (minWageNum !== null && !Number.isNaN(minWageNum) && minWageNum > 0) {
+        const extracted = cap.extractedData as {
+          totalPayment?: number | null;
+          payUnit?: PayUnitValue | null;
+        };
+        const pay = resolvePayDisplay({
+          hourlyRate: cap.hourlyRate,
+          totalPayment: extracted?.totalPayment ?? null,
+          payUnit: extracted?.payUnit ?? null,
+          originalText: cap.originalText,
+          shiftDays: group.dayCount,
+        });
+        if (!pay || pay.amount < minWageNum) return false;
+      }
+      if (filterDate.trim()) {
+        const matchesDay = group.items.some(
+          (item) => getCapturedDateFromDto(item) === filterDate.trim()
+        );
+        if (!matchesDay) return false;
+      }
+      return true;
+    });
+  }, [
+    groupedCaptures,
+    filterQuery,
+    filterStatus,
+    filterSource,
+    filterMinWage,
+    filterDate,
+  ]);
 
   async function handleExtract() {
     setErrorMessage(null);
@@ -505,7 +573,7 @@ export function ChatCaptureInput({
         )}
 
         <section className="rounded-[20px] border border-[#e5e7eb] bg-white p-5 sm:p-6">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
                 CAPTURED SHIFTS
@@ -514,7 +582,84 @@ export function ChatCaptureInput({
                 Recent External Captures ({groupedCaptures.length})
               </h2>
             </div>
+            {groupedCaptures.length > 0 && (
+              <p className="text-xs text-[#6b7280] tabular-nums">
+                Showing {filteredCaptures.length} of {groupedCaptures.length} captures
+              </p>
+            )}
           </div>
+
+          {groupedCaptures.length > 0 && (
+            <div className="mb-4 grid grid-cols-1 gap-2 rounded-2xl border border-[#e5e7eb] bg-[#fafafa] p-3 sm:grid-cols-2 lg:grid-cols-6">
+              <div className="relative sm:col-span-2 lg:col-span-2">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9ca3af]" />
+                <Input
+                  aria-label="Filter captures by keyword"
+                  placeholder="Search title, venue or company"
+                  value={filterQuery}
+                  onChange={(e) => setFilterQuery(e.target.value)}
+                  className="h-10 rounded-full border-[#e5e7eb] bg-white pl-9 text-xs"
+                />
+              </div>
+              <select
+                aria-label="Filter by status"
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+                className="h-10 min-w-0 rounded-full border border-[#e5e7eb] bg-white px-3 text-xs text-[#111827]"
+              >
+                <option value="ALL">Status: All</option>
+                <option value="PENDING_CONFIRMATION">Pending</option>
+                <option value="CONFIRMED">Confirmed</option>
+                <option value="CONFLICTED">Conflicted</option>
+                <option value="CANCELLED">Cancelled</option>
+              </select>
+              <select
+                aria-label="Filter by source"
+                value={filterSource}
+                onChange={(e) => setFilterSource(e.target.value)}
+                className="h-10 min-w-0 rounded-full border border-[#e5e7eb] bg-white px-3 text-xs text-[#111827]"
+              >
+                <option value="ALL">Source: All</option>
+                <option value="TELEGRAM">Telegram</option>
+                <option value="WHATSAPP">WhatsApp</option>
+              </select>
+              <Input
+                aria-label="Minimum wage (RM)"
+                type="number"
+                min={0}
+                inputMode="decimal"
+                placeholder="Min RM"
+                value={filterMinWage}
+                onChange={(e) => setFilterMinWage(e.target.value)}
+                className="h-10 min-w-0 rounded-full border-[#e5e7eb] bg-white px-3 text-xs"
+              />
+              <div className="flex gap-1.5">
+                <Input
+                  aria-label="Filter by date"
+                  type="date"
+                  value={filterDate}
+                  onChange={(e) => setFilterDate(e.target.value)}
+                  className="h-10 min-w-0 flex-1 rounded-full border-[#e5e7eb] bg-white px-3 text-xs"
+                />
+                {hasActiveCaptureFilters && (
+                  <button
+                    type="button"
+                    aria-label="Reset capture filters"
+                    onClick={() => {
+                      setFilterQuery("");
+                      setFilterStatus("ALL");
+                      setFilterSource("ALL");
+                      setFilterMinWage("");
+                      setFilterDate("");
+                    }}
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#e5e7eb] bg-white text-[#6b7280] hover:bg-[#f3f4f6]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {groupedCaptures.length === 0 ? (
             <div className="rounded-xl border border-[#f0f1f4] bg-[#fafafa] p-6 text-center text-sm text-[#6b7280]">
@@ -524,9 +669,13 @@ export function ChatCaptureInput({
                 message above to get started.
               </p>
             </div>
+          ) : filteredCaptures.length === 0 ? (
+            <div className="rounded-xl border border-[#f0f1f4] bg-[#fafafa] p-6 text-center text-sm text-[#6b7280]">
+              <p>No captured shifts match your current filters.</p>
+            </div>
           ) : (
             <div className="space-y-3">
-              {groupedCaptures.map((group) => {
+              {filteredCaptures.map((group) => {
                 const cap = group.primary;
                 const extracted = cap.extractedData as {
                   totalPayment?: number | null;

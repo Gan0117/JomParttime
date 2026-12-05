@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 19:13 MYT  
-**Current Sprint / Phase:** Fast Mutations & Optimistic UI (`perf/fast-mutations-optimistic-ui` → `main`)  
+**Last updated:** 2026-12-05 19:15 MYT  
+**Current Sprint / Phase:** Marketplace/Bot Filters & Profile Avatar Upload (`feat/filters-and-avatar-upload` → `main`)  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -128,6 +128,17 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 19:15 MYT — P1 / Antigravity — Marketplace/Bot Filters & Profile Avatar Upload (`feat/filters-and-avatar-upload`)
+- **Branch:** `feat/filters-and-avatar-upload` → `main`
+- **Implemented:**
+  - `backend/supabase/storage.ts`, `app/api/profile/avatar/route.ts`, `app/api/profile/avatar/[userId]/route.ts`: Added `validateAvatarFile` (5MB, JPEG/PNG/WebP), `uploadAvatarImage` (`comcards/avatars/{userId}/avatar.jpg`), `sharp` 400×400 center-crop JPEG (q85), `User.avatarUrl` persistence, and non-expiring `GET /api/profile/avatar/[userId]` proxy route.
+  - `frontend/components/profile/AvatarUpload.tsx`: Created reusable 64×64 circular avatar uploader with live preview, initials fallback, and Sonner toast; mounted on `WorkerProfileForm.tsx` (`/profile`) and `EmployerProfileForm.tsx` (`/employer/profile`).
+  - `shared/validations/job.ts`, `backend/services/job.service.ts`, `app/(dashboard)/marketplace/page.tsx`, `frontend/components/marketplace/JobFilters.tsx`: Added `maxRate`, `dateFrom`, `dateTo`, and `sort` (`soonest` | `highest_pay`) filters with 375px-safe responsive grid.
+  - `frontend/components/bot/ChatCaptureInput.tsx`: Added client-side filter bar above Recent External Captures (keyword search, status, source, min wage RM, date picker, reset button, and `"Showing X of Y captures"` count).
+- **Files Created:** `app/api/profile/avatar/route.ts`, `app/api/profile/avatar/[userId]/route.ts`, `frontend/components/profile/AvatarUpload.tsx`.
+- **Files Modified:** `backend/supabase/storage.ts`, `frontend/components/profile/WorkerProfileForm.tsx`, `frontend/components/marketplace/EmployerProfileForm.tsx`, `app/(dashboard)/employer/profile/page.tsx`, `shared/validations/job.ts`, `backend/services/job.service.ts`, `app/(dashboard)/marketplace/page.tsx`, `frontend/components/marketplace/JobFilters.tsx`, `frontend/components/bot/ChatCaptureInput.tsx`, `team_log.md`.
+- **Validation:** `npm test` (84/84 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-05 19:13 MYT — P1 / Antigravity — Fast Mutations & Optimistic UI (`perf/fast-mutations-optimistic-ui`)
 - **Branch:** `perf/fast-mutations-optimistic-ui` → `main`

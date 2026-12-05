@@ -22,7 +22,7 @@ export default async function EmployerProfilePage() {
         Workers see your company name, industry and website on your shift listings.
       </p>
       <div className="mt-6">
-        <EmployerProfileForm profile={profile} />
+        <EmployerProfileForm profile={profile} initialAvatarUrl={user.avatarUrl} />
       </div>
     </main>
   );

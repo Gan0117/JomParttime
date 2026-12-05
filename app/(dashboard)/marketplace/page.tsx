@@ -18,7 +18,17 @@ export default async function MarketplacePage({
 
   const raw = await searchParams;
   const filters: JobFilterValues = {};
-  for (const key of ["q", "location", "category", "date", "minRate"] as const) {
+  for (const key of [
+    "q",
+    "location",
+    "category",
+    "date",
+    "dateFrom",
+    "dateTo",
+    "minRate",
+    "maxRate",
+    "sort",
+  ] as const) {
     const value = raw[key];
     if (typeof value === "string" && value.trim()) filters[key] = value.trim();
   }

@@ -6,13 +6,20 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/frontend/components/ui/input";
 import { Textarea } from "@/frontend/components/ui/textarea";
+import { AvatarUpload } from "@/frontend/components/profile/AvatarUpload";
 import { apiClient, ApiClientError } from "@/frontend/lib/api-client";
 import type { EmployerProfileDto } from "@/shared/validations/job";
 
 const fieldClass = "h-11 rounded-xl border-[#e5e7eb] shadow-none";
 const labelClass = "text-sm font-medium text-[#111827]";
 
-export function EmployerProfileForm({ profile }: { profile: EmployerProfileDto }) {
+export function EmployerProfileForm({
+  profile,
+  initialAvatarUrl = null,
+}: {
+  profile: EmployerProfileDto;
+  initialAvatarUrl?: string | null;
+}) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -43,7 +50,9 @@ export function EmployerProfileForm({ profile }: { profile: EmployerProfileDto }
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-5 rounded-2xl border border-[#e5e7eb] bg-white p-4 sm:p-6">
+    <div className="space-y-4">
+      <AvatarUpload name={form.companyName || form.fullName} initialAvatarUrl={initialAvatarUrl} />
+      <form onSubmit={onSubmit} className="space-y-5 rounded-2xl border border-[#e5e7eb] bg-white p-4 sm:p-6">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className="space-y-1.5">
           <span className={labelClass}>Company name *</span>
@@ -80,5 +89,6 @@ export function EmployerProfileForm({ profile }: { profile: EmployerProfileDto }
         </button>
       </div>
     </form>
+    </div>
   );
 }

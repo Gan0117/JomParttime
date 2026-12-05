@@ -70,7 +70,11 @@ export const jobListQuerySchema = z.object({
   location: z.string().trim().max(120).optional(),
   category: z.string().trim().max(80).optional(),
   date: dateStringSchema.optional(),
+  dateFrom: dateStringSchema.optional(),
+  dateTo: dateStringSchema.optional(),
   minRate: z.coerce.number().nonnegative().max(10000).optional(),
+  maxRate: z.coerce.number().nonnegative().max(10000).optional(),
+  sort: z.enum(["soonest", "highest_pay"]).optional(),
 });
 
 export const applyToJobSchema = z
