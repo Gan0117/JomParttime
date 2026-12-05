@@ -239,6 +239,24 @@ export function ExtractionPreviewCard({
                   {extraction.ambiguities.join(" · ")}
                 </p>
               )}
+              {(extraction.neededPax ||
+                extraction.paymentTerm ||
+                extraction.jobScope ||
+                extraction.contactPerson ||
+                extraction.contactInformation) && (
+                <p className="mt-1 text-xs text-[#374151]">
+                  {[
+                    extraction.neededPax ? `Needed: ${extraction.neededPax} pax` : null,
+                    extraction.paymentTerm ? `Payment: ${extraction.paymentTerm}` : null,
+                    extraction.jobScope ? `Scope: ${extraction.jobScope}` : null,
+                    extraction.contactPerson || extraction.contactInformation
+                      ? `Contact: ${[extraction.contactPerson, extraction.contactInformation].filter(Boolean).join(" · ")}`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" | ")}
+                </p>
+              )}
             </div>
           )}
 

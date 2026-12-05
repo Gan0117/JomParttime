@@ -11,7 +11,7 @@ import {
 import { expandExtractedJobDates } from "@/shared/lib/capture-dates";
 import { MALAYSIA_TIMEZONE } from "@/shared/constants";
 import {
-  buildMytDateTime,
+  buildMytShiftRange,
   type CreateCaptureInput,
   type EditableCaptureFields,
   type ExistingCommitmentSummary,
@@ -105,8 +105,11 @@ function resolveStartEndFromFields(fields: EditableCaptureFields): {
     return { startAt: null, endAt: null };
   }
 
-  const startAt = buildMytDateTime(fields.jobDate, fields.startTime);
-  const endAt = buildMytDateTime(fields.jobDate, fields.endTime);
+  const { startAt, endAt } = buildMytShiftRange(
+    fields.jobDate,
+    fields.startTime,
+    fields.endTime
+  );
 
   if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime())) {
     throw new AuthError("VALIDATION_ERROR", "Invalid shift date or time.", 400);
@@ -115,7 +118,7 @@ function resolveStartEndFromFields(fields: EditableCaptureFields): {
   if (endAt <= startAt) {
     throw new AuthError(
       "VALIDATION_ERROR",
-      "End time must be after start time.",
+      "End time cannot be the same as start time.",
       400
     );
   }
@@ -270,9 +273,6 @@ export async function createCapturesBatch(
 
   const targetDates = dates.length > 0 ? dates : [null];
   const batchId = targetDates.length > 1 ? crypto.randomUUID() : undefined;
-  const extractedDataJson = (
-    batchId ? { batchId } : {}
-  ) as unknown as Prisma.InputJsonValue;
   const createdList: JobCaptureDto[] = [];
 
   for (const dateStr of targetDates) {
@@ -283,12 +283,17 @@ export async function createCapturesBatch(
         })
       : { startAt: null, endAt: null };
 
+    const perDayExtractedData = {
+      ...(batchId ? { batchId } : {}),
+      ...(dateStr ? { capturedDate: dateStr } : {}),
+    } as unknown as Prisma.InputJsonValue;
+
     const created = await prisma.jobCapture.create({
       data: {
         workerId,
         source: input.source,
         originalText: input.originalText ?? null,
-        extractedData: extractedDataJson,
+        extractedData: perDayExtractedData,
         commitmentStatus: "PENDING_CONFIRMATION",
         jobTitle: input.jobTitle ?? null,
         companyName: input.companyName ?? null,
@@ -459,8 +464,11 @@ export async function extractDirectJobPreview(
   const dates = expandExtractedJobDates(extraction);
   if (dates.length > 0 && extraction.startTime && extraction.endTime) {
     for (const dateStr of dates) {
-      const startAt = buildMytDateTime(dateStr, extraction.startTime);
-      const endAt = buildMytDateTime(dateStr, extraction.endTime);
+      const { startAt, endAt } = buildMytShiftRange(
+        dateStr,
+        extraction.startTime,
+        extraction.endTime
+      );
       if (endAt > startAt) {
         const dayConflicts = await detectCaptureConflicts(
           workerId,
@@ -619,6 +627,20 @@ export async function confirmCapture(
       commitmentStatus: nextStatus,
     },
   });
+
+  // First-come-first-serve: when this capture is CONFIRMED, flag any other overlapping PENDING_CONFIRMATION captures as CONFLICTED
+  if (nextStatus === "CONFIRMED") {
+    await prisma.jobCapture.updateMany({
+      where: {
+        workerId,
+        id: { not: captureId },
+        commitmentStatus: "PENDING_CONFIRMATION",
+        startAt: { not: null, lt: resolvedTimes.endAt },
+        endAt: { not: null, gt: resolvedTimes.startAt },
+      },
+      data: { commitmentStatus: "CONFLICTED" },
+    });
+  }
 
   return {
     capture: toJobCaptureDto(updated),

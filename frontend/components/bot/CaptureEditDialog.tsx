@@ -14,7 +14,10 @@ import {
 import { Input } from "@/frontend/components/ui/input";
 import { Textarea } from "@/frontend/components/ui/textarea";
 import { ApiClientError, apiClient } from "@/frontend/lib/api-client";
-import type { CaptureGroupDto } from "@/shared/lib/capture-grouping";
+import {
+  getCapturedDateFromDto,
+  type CaptureGroupDto,
+} from "@/shared/lib/capture-grouping";
 import type {
   JobCaptureDto,
   ScheduleConflictItem,
@@ -91,7 +94,9 @@ function CaptureEditFormInner({
   const [jobTitle, setJobTitle] = useState(primary.jobTitle ?? "");
   const [companyName, setCompanyName] = useState(primary.companyName ?? "");
   const [venue, setVenue] = useState(primary.venue ?? "");
-  const [jobDate, setJobDate] = useState(toMytDateInput(primary.startAt));
+  const [jobDate, setJobDate] = useState(
+    toMytDateInput(primary.startAt) || getCapturedDateFromDto(primary) || ""
+  );
   const [startTime, setStartTime] = useState(toMytTimeInput(primary.startAt));
   const [endTime, setEndTime] = useState(toMytTimeInput(primary.endAt));
   const [hourlyRate, setHourlyRate] = useState(

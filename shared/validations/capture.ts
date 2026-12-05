@@ -23,6 +23,24 @@ export function buildMytDateTime(jobDate: string, time: string): Date {
   return new Date(`${jobDate}T${time}:00+08:00`);
 }
 
+export function buildMytShiftRange(
+  jobDate: string,
+  startTime: string,
+  endTime: string
+): { startAt: Date; endAt: Date } {
+  const startAt = buildMytDateTime(jobDate, startTime);
+  let endAt = buildMytDateTime(jobDate, endTime);
+  if (
+    !Number.isNaN(startAt.getTime()) &&
+    !Number.isNaN(endAt.getTime()) &&
+    endAt <= startAt &&
+    startTime !== endTime
+  ) {
+    endAt = new Date(endAt.getTime() + 86_400_000);
+  }
+  return { startAt, endAt };
+}
+
 export const externalJobExtractionSchema = z.object({
   documentType: z
     .literal("EXTERNAL_JOB_COMMITMENT")
@@ -42,6 +60,9 @@ export const externalJobExtractionSchema = z.object({
   currency: z.string().trim().default("MYR"),
   dressCode: z.string().trim().nullable().default(null),
   reportingInstructions: z.string().trim().nullable().default(null),
+  neededPax: z.number().int().positive().nullable().optional().default(null),
+  paymentTerm: z.string().trim().nullable().optional().default(null),
+  jobScope: z.string().trim().nullable().optional().default(null),
   requiredSkills: z.array(z.string().trim().min(1)).default([]),
   contactPerson: z.string().trim().nullable().default(null),
   contactInformation: z.string().trim().nullable().default(null),
@@ -101,16 +122,12 @@ export const editableCaptureFieldsSchema = z
     reportingInstructions: z.string().trim().max(1000).nullable().optional(),
   })
   .superRefine((data, ctx) => {
-    if (data.jobDate && data.startTime && data.endTime) {
-      const start = buildMytDateTime(data.jobDate, data.startTime);
-      const end = buildMytDateTime(data.jobDate, data.endTime);
-      if (end <= start) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["endTime"],
-          message: "End time must be after start time.",
-        });
-      }
+    if (data.startTime && data.endTime && data.startTime === data.endTime) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["endTime"],
+        message: "End time cannot be the same as start time.",
+      });
     }
   });
 

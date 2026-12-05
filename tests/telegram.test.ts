@@ -4,8 +4,10 @@ import {
   canUseTelegramInlineUrl,
   formatEmployerDraftReply,
   formatTelegramCaptureReply,
+  formatTelegramMissingInfoReply,
   parseRequiredWorkersFromText,
   parseTelegramCommand,
+  validateMinimalTelegramJobInfo,
 } from "@/shared/lib/telegram-utils";
 
 describe("Telegram Bot Command & Reply Helpers", () => {
@@ -53,6 +55,9 @@ describe("Telegram Bot Command & Reply Helpers", () => {
         currency: "MYR",
         dressCode: "Black tee",
         reportingInstructions: null,
+        neededPax: null,
+        paymentTerm: null,
+        jobScope: null,
         requiredSkills: [],
         contactPerson: null,
         contactInformation: null,
@@ -119,6 +124,9 @@ describe("Telegram Bot Command & Reply Helpers", () => {
         currency: "MYR",
         dressCode: null,
         reportingInstructions: null,
+        neededPax: null,
+        paymentTerm: null,
+        jobScope: null,
         requiredSkills: [],
         contactPerson: null,
         contactInformation: null,
@@ -167,6 +175,9 @@ describe("Telegram Bot Command & Reply Helpers", () => {
         currency: "MYR",
         dressCode: null,
         reportingInstructions: null,
+        neededPax: null,
+        paymentTerm: null,
+        jobScope: null,
         requiredSkills: [],
         contactPerson: null,
         contactInformation: null,
@@ -223,5 +234,66 @@ describe("Telegram Bot Command & Reply Helpers", () => {
     assert.ok(reply.includes("DRAFT"));
     assert.ok(reply.includes("5 pax"));
     assert.ok(reply.includes("MYR 15/hr"));
+  });
+
+  it("enforces 4-field minimum info gate (rejects missing time or bare pay without unit, accepts complete)", () => {
+    const baseExtraction = {
+      documentType: "EXTERNAL_JOB_COMMITMENT" as const,
+      jobTitle: "Event Crew",
+      companyName: null,
+      jobDate: "2026-12-12",
+      endDate: "2026-12-13",
+      jobDates: ["2026-12-12", "2026-12-13"],
+      startTime: "10:00",
+      endTime: "20:00",
+      venue: "Mid Valley",
+      address: null,
+      hourlyRate: null,
+      totalPayment: 150,
+      payUnit: "DAILY" as const,
+      currency: "MYR",
+      dressCode: null,
+      reportingInstructions: null,
+      neededPax: null,
+      paymentTerm: null,
+      jobScope: null,
+      requiredSkills: [],
+      contactPerson: null,
+      contactInformation: null,
+      sourceLanguage: ["English"],
+      commitmentStatus: "PENDING_CONFIRMATION" as const,
+      missingFields: [],
+      ambiguities: [],
+      confidence: 0.9,
+      requiresUserConfirmation: true as const,
+    };
+
+    const missingTime = validateMinimalTelegramJobInfo(
+      { ...baseExtraction, startTime: null },
+      ["2026-12-12"],
+      "12 Dec @Mid Valley RM150/day"
+    );
+    assert.equal(missingTime.valid, false);
+    assert.ok(missingTime.missing.some((m) => m.includes("Working Time")));
+
+    const missingUnit = validateMinimalTelegramJobInfo(
+      { ...baseExtraction, payUnit: null, totalPayment: 150 },
+      ["2026-12-12"],
+      "12 Dec 10am-8pm @Mid Valley RM150"
+    );
+    assert.equal(missingUnit.valid, false);
+    assert.ok(missingUnit.missing.some((m) => m.includes("Wages unit")));
+
+    const formattedErr = formatTelegramMissingInfoReply(missingUnit.missing);
+    assert.ok(formattedErr.includes("Not saved yet"));
+    assert.ok(formattedErr.includes("per hour / per day / total"));
+
+    const complete = validateMinimalTelegramJobInfo(
+      baseExtraction,
+      ["2026-12-12", "2026-12-13"],
+      "12-13 Dec 10am-8pm @Mid Valley RM150/day"
+    );
+    assert.equal(complete.valid, true);
+    assert.deepEqual(complete.missing, []);
   });
 });

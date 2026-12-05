@@ -1,8 +1,8 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 12:53 MYT  
-**Current Sprint / Phase:** AI Hardening — 60s Timeout, Sharp Vision Resize & Gemini Fallback (`fix/ai-timeout-and-gemini-fallback` → `main`)  
-**Build Status:** Passing (`npm test` 81/81, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
+**Last updated:** 2026-12-05 16:53 MYT  
+**Current Sprint / Phase:** Bot Minimum-Info Gate, Extra Fields, Overnight/Date Preservation & FCFS Conflict Choice (`fix/bot-min-info-gate-and-fcfs-conflicts` → `main`)  
+**Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
 | Module | Owner | Branch | Status | Notes |
@@ -128,6 +128,16 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 16:53 MYT — P1 / Antigravity — Bot 4-Field Minimum Info Gate, Extra Fields, Overnight/Date Fix & FCFS Conflicts (`fix/bot-min-info-gate-and-fcfs-conflicts`)
+- **Branch:** `fix/bot-min-info-gate-and-fcfs-conflicts` → `main`
+- **Implemented:**
+  - `shared/validations/capture.ts` & `backend/services/ilmu.service.ts`: Added `neededPax`, `paymentTerm`, and `jobScope` extraction fields (plus `dressCode`, `contactPerson`, `contactInformation`) and `buildMytShiftRange` for overnight shifts (`endTime <= startTime` adds +24h).
+  - `shared/lib/telegram-utils.ts` & `backend/services/telegram.service.ts`: Added `validateMinimalTelegramJobInfo` & `formatTelegramMissingInfoReply` enforcing Date, Time, Location, and Wages + confirmed Pay Unit before saving either Worker `JobCapture` or Employer `Job(DRAFT)` records; included extra details in Telegram replies.
+  - `shared/lib/capture-grouping.ts`, `backend/services/capture.service.ts`, `CaptureEditDialog.tsx`, `ChatCaptureInput.tsx`, `ExtractionPreviewCard.tsx`: Persisted `capturedDate` in `extractedData` so legacy/time-missing captures never falsely show `"Date missing"`; implemented server-side first-come-first-serve (`CONFIRMED` stays untouched; confirming a pending capture marks overlapping `PENDING_CONFIRMATION` captures `CONFLICTED`) + `annotateCaptureGroupConflicts` red/amber banners on `/bot`.
+  - `tests/telegram.test.ts` & `tests/capture-grouping.test.ts`: Added unit tests for the 4-field gate, `capturedDate` fallback, and FCFS/pending-choice conflict annotations.
+- **Files Modified:** `shared/validations/capture.ts`, `shared/lib/telegram-utils.ts`, `shared/lib/capture-grouping.ts`, `backend/services/ilmu.service.ts`, `backend/services/telegram.service.ts`, `backend/services/capture.service.ts`, `frontend/components/bot/ChatCaptureInput.tsx`, `frontend/components/bot/CaptureEditDialog.tsx`, `frontend/components/bot/ExtractionPreviewCard.tsx`, `tests/telegram.test.ts`, `tests/capture-grouping.test.ts`, `team_log.md`.
+- **Validation:** `npm test` (84/84 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-05 12:53 MYT — P1 / Antigravity — AI Timeout Budget, Sharp Resize & Google Gemini Fallback (`fix/ai-timeout-and-gemini-fallback`)
 - **Branch:** `fix/ai-timeout-and-gemini-fallback` → `main`

@@ -501,6 +501,7 @@ IMPORTANT:
 - If a shift spans multiple days (e.g. "11-14 Dec", "Fri-Sun", "12 & 14 Dec"), set jobDate to the first day, endDate to the last day, and list every shift date in jobDates.
 - Distinguish job invitations/offers from confirmed shifts; always output commitmentStatus as "PENDING_CONFIRMATION" because the worker must confirm.
 - NEVER invent missing pay, dates, times, or venues — preserve missing or unclear fields as null (and list them in missingFields or ambiguities).
+- Also extract extra job details when explicitly present: neededPax (integer headcount, e.g. 4), paymentTerm (e.g. "Cash on the spot", "Bank transfer within 7 days"), jobScope (concise responsibilities summary), dressCode, contactPerson, and contactInformation (leave missing ones null).
 - Preserve Malaysian Ringgit as "MYR" and distinguish hourlyRate from totalPayment.
 - Pay unit classification (set payUnit strictly):
   - "RM13/hr", "per hour", "sejam" -> hourlyRate: 13, totalPayment: null, payUnit: "HOURLY"
@@ -524,6 +525,9 @@ IMPORTANT:
   "currency": "MYR",
   "dressCode": string | null,
   "reportingInstructions": string | null,
+  "neededPax": number | null,
+  "paymentTerm": string | null,
+  "jobScope": string | null,
   "requiredSkills": string[],
   "contactPerson": string | null,
   "contactInformation": string | null,
