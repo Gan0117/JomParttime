@@ -19,6 +19,7 @@ import {
   type JobStatusValue,
 } from "@/shared/lib/job-rules";
 import { buildMytDateTime } from "@/shared/validations/capture";
+import { expandExtractedJobDates } from "@/shared/lib/capture-dates";
 import type { CalendarConflictItem } from "@/shared/validations/calendar";
 import type {
   ApplicantDto,
@@ -397,28 +398,51 @@ export async function getEmployerJob(user: CurrentUser, jobId: string): Promise<
   return toEmployerJob(job);
 }
 
-export async function createJob(user: CurrentUser, input: CreateJobInput): Promise<EmployerJobDto> {
+export async function createJobs(
+  user: CurrentUser,
+  input: CreateJobInput
+): Promise<EmployerJobDto[]> {
   const employer = assertEmployerProfile(user);
-  const job = await prisma.job.create({
-    data: {
-      employerId: employer.id,
-      title: input.title,
-      description: input.description,
-      category: input.category ?? null,
-      venue: input.venue,
-      address: input.address ?? null,
-      startAt: buildMytDateTime(input.jobDate, input.startTime),
-      endAt: buildMytDateTime(input.jobDate, input.endTime),
-      hourlyRate: input.hourlyRate ?? null,
-      totalPayment: input.totalPayment ?? null,
-      requiredWorkers: input.requiredWorkers,
-      dressCode: input.dressCode ?? null,
-      instructions: input.instructions ?? null,
-      status: input.publish ? "OPEN" : "DRAFT",
+  const expanded = expandExtractedJobDates(
+    {
+      jobDate: input.jobDate,
+      endDate: input.endDate ?? null,
+      jobDates: input.jobDates ?? [],
     },
-    include: employerJobInclude,
-  });
-  return toEmployerJob(job);
+    14
+  );
+  const targetDates = expanded.length > 0 ? expanded : [input.jobDate];
+
+  const created = await prisma.$transaction(
+    targetDates.map((dateStr) =>
+      prisma.job.create({
+        data: {
+          employerId: employer.id,
+          title: input.title,
+          description: input.description,
+          category: input.category ?? null,
+          venue: input.venue,
+          address: input.address ?? null,
+          startAt: buildMytDateTime(dateStr, input.startTime),
+          endAt: buildMytDateTime(dateStr, input.endTime),
+          hourlyRate: input.hourlyRate ?? null,
+          totalPayment: input.totalPayment ?? null,
+          requiredWorkers: input.requiredWorkers,
+          dressCode: input.dressCode ?? null,
+          instructions: input.instructions ?? null,
+          status: input.publish ? "OPEN" : "DRAFT",
+        },
+        include: employerJobInclude,
+      })
+    )
+  );
+
+  return created.map(toEmployerJob);
+}
+
+export async function createJob(user: CurrentUser, input: CreateJobInput): Promise<EmployerJobDto> {
+  const created = await createJobs(user, input);
+  return created[0];
 }
 
 export async function updateJob(

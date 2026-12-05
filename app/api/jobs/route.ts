@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { AuthError, getCurrentUser, requireRole } from "@/backend/auth/session";
 import { fail, ok } from "@/backend/http/api-response";
-import { createJob, listOpenJobs } from "@/backend/services/job.service";
+import { createJobs, listOpenJobs } from "@/backend/services/job.service";
 import { createJobSchema, jobListQuerySchema } from "@/shared/validations/job";
 
 export async function GET(request: NextRequest) {
@@ -34,8 +34,8 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) {
       return fail("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Invalid job input.", 400);
     }
-    const job = await createJob(user, parsed.data);
-    return ok({ job }, 201);
+    const jobs = await createJobs(user, parsed.data);
+    return ok({ job: jobs[0], jobs }, 201);
   } catch (error) {
     if (error instanceof AuthError) return fail(error.code, error.message, error.status);
     return fail("INTERNAL_ERROR", "Unable to create job.", 500);

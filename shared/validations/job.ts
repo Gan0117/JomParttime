@@ -55,8 +55,25 @@ function refineTimes(
 }
 
 export const createJobSchema = z
-  .object({ ...jobFieldShape, publish: z.boolean().default(true) })
-  .superRefine(refineTimes);
+  .object({
+    ...jobFieldShape,
+    endDate: dateStringSchema.nullable().optional(),
+    jobDates: z
+      .array(dateStringSchema)
+      .max(14, "You can create up to 14 shift days at once.")
+      .optional(),
+    publish: z.boolean().default(true),
+  })
+  .superRefine((data, ctx) => {
+    refineTimes(data, ctx);
+    if (data.endDate && data.jobDate && data.endDate < data.jobDate) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["endDate"],
+        message: "End date must be on or after start date.",
+      });
+    }
+  });
 
 /** PUT /api/jobs/:id — partial field edits and/or a status change. */
 export const updateJobSchema = z
