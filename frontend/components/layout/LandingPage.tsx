@@ -57,7 +57,7 @@ function EyebrowLabel({ children, dark }: { children: React.ReactNode; dark?: bo
   return (
     <p
       className={`text-[11px] font-semibold uppercase tracking-[0.08em] ${
-        dark ? "text-[#a1a1aa]" : "text-[#9ca3af]"
+        dark ? "text-[#d4d4d8]" : "text-[#6b7280]"
       }`}
     >
       {children}
@@ -112,15 +112,15 @@ export function LandingPage({ signedInName }: LandingPageProps) {
         <section className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-10 lg:px-8">
           <div className="grid gap-8 overflow-hidden rounded-[20px] bg-[#09090b] p-6 sm:p-10 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:p-12">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#27272a] bg-[#18181b] px-3 py-1 text-xs font-medium text-[#a1a1aa]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#27272a] bg-[#18181b] px-3 py-1 text-xs font-medium text-[#d4d4d8]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
                 LinkedIn for Part-Timers in Malaysia
               </span>
               <h1 className="mt-5 font-heading text-[32px] font-bold leading-[38px] tracking-[-0.03em] text-white sm:text-[44px] sm:leading-[48px]">
                 Your Work. Your Word.{" "}
-                <span className="text-[#6d6ce8]">Your Reputation.</span>
+                <span className="text-[#818cf8]">Your Reputation.</span>
               </h1>
-              <p className="mt-4 max-w-xl text-base leading-6 text-[#a1a1aa]">
+              <p className="mt-4 max-w-xl text-base leading-6 text-[#d4d4d8]">
                 Find shifts, capture WhatsApp and Telegram job offers with ILMU AI,
                 prove attendance with live-camera evidence, and turn every verified
                 shift into a Work Passport employers can trust.
@@ -162,7 +162,7 @@ export function LandingPage({ signedInName }: LandingPageProps) {
               <dl className="mt-4 grid grid-cols-2 gap-2">
                 {EXTRACTED_FIELDS.map(([label, value]) => (
                   <div key={label} className="rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2">
-                    <dt className="text-[11px] uppercase tracking-[0.08em] text-[#71717a]">{label}</dt>
+                    <dt className="text-[11px] uppercase tracking-[0.08em] text-[#a1a1aa]">{label}</dt>
                     <dd className="mt-0.5 text-sm font-medium tabular-nums text-white">{value}</dd>
                   </div>
                 ))}
@@ -190,12 +190,12 @@ export function LandingPage({ signedInName }: LandingPageProps) {
                   <div className="flex items-center justify-between">
                     <span
                       className={`grid h-10 w-10 place-items-center rounded-xl ${
-                        isAi ? "bg-[#eef2ff] text-[#6d6ce8]" : "bg-[#eff6ff] text-[#1d4ed8]"
+                        isAi ? "bg-[#eef2ff] text-[#4338ca]" : "bg-[#eff6ff] text-[#1d4ed8]"
                       }`}
                     >
                       <Icon className="h-5 w-5" />
                     </span>
-                    <span className="font-mono text-xs font-medium text-[#9ca3af]">{item.step}</span>
+                    <span className="font-mono text-xs font-medium text-[#6b7280]">{item.step}</span>
                   </div>
                   <h3 className="mt-4 font-heading text-lg font-semibold text-[#111827]">{item.title}</h3>
                   <p className="mt-1.5 text-sm leading-[22px] text-[#374151]">{item.body}</p>

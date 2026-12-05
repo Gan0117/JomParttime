@@ -120,13 +120,13 @@ export function ComCardReviewForm({
   return (
     <section className="overflow-hidden rounded-[20px] border border-[#c7d2fe] bg-white">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c7d2fe] bg-[#eef2ff] px-5 py-3.5 sm:px-6">
-        <div className="flex items-center gap-2 text-sm font-semibold text-[#6d6ce8]">
+        <div className="flex items-center gap-2 text-sm font-semibold text-[#4338ca]">
           <Sparkles className="h-4 w-4 shrink-0" />
           <span>
             Extracted by ILMU AI — Review &amp; Confirm before saving
           </span>
         </div>
-        <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-xs font-medium text-[#6d6ce8]">
+        <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-xs font-medium text-[#4338ca]">
           Confidence {Math.round(extraction.confidence * 100)}%
         </span>
       </div>

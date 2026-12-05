@@ -47,9 +47,9 @@ export function ApplicantCard({ applicant, jobClosed }: { applicant: ApplicantDt
   return (
     <li className="rounded-2xl border border-[#e5e7eb] bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-heading text-base font-semibold text-[#111827]">{worker.fullName}</p>
-          {worker.headline ? <p className="text-sm text-[#6b7280]">{worker.headline}</p> : null}
+        <div className="min-w-0 flex-1">
+          <p className="break-words font-heading text-base font-semibold text-[#111827]">{worker.fullName}</p>
+          {worker.headline ? <p className="break-words text-sm text-[#6b7280]">{worker.headline}</p> : null}
           <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6b7280]">
             <span className="inline-flex items-center gap-1 tabular-nums">
               <Star className="h-3.5 w-3.5 text-[#d97706]" />

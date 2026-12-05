@@ -52,7 +52,7 @@ export function ApplicationsList({ applications }: { applications: WorkerApplica
       {applications.length ? (
         <section className="mb-5 rounded-2xl border border-[#e5e7eb] p-4 sm:p-5">
           <div className="mb-3 flex items-baseline justify-between">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">Your applications at a glance</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">Your applications at a glance</p>
             <p className="text-[13px] text-[#6b7280]">
               <span className="font-heading text-lg font-bold tabular-nums text-[#09090b]">
                 {applications.length ? Math.round((countOf("ACCEPTED") / applications.length) * 100) : 0}%
@@ -87,7 +87,7 @@ export function ApplicationsList({ applications }: { applications: WorkerApplica
               }`}
             >
               {item.label}
-              <span className={`tabular-nums ${active ? "text-white/70" : "text-[#9ca3af]"}`}>{count}</span>
+              <span className={`tabular-nums ${active ? "text-[#d4d4d8]" : "text-[#6b7280]"}`}>{count}</span>
             </button>
           );
         })}
@@ -110,19 +110,19 @@ export function ApplicationsList({ applications }: { applications: WorkerApplica
           {visible.map((app) => (
             <li key={app.id} className="rounded-2xl border border-[#e5e7eb] bg-white p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <Link
                     href={`/marketplace/${app.job.id}`}
-                    className="font-heading text-base font-semibold text-[#111827] hover:text-[#1d4ed8]"
+                    className="break-words font-heading text-base font-semibold text-[#111827] hover:text-[#1d4ed8]"
                   >
                     {app.job.title}
                   </Link>
-                  <p className="text-sm text-[#6b7280]">{app.job.companyName}</p>
+                  <p className="break-words text-sm text-[#6b7280]">{app.job.companyName}</p>
                   <p className="mt-1.5 text-[13px] tabular-nums text-[#374151]">
                     {formatMytDate(app.job.startAt)} · {formatMytTimeRange(app.job.startAt, app.job.endAt)} ·{" "}
                     {formatPay(app.job.hourlyRate, app.job.totalPayment)}
                   </p>
-                  <p className="text-[13px] text-[#6b7280]">{app.job.venue}</p>
+                  <p className="break-words text-[13px] text-[#6b7280]">{app.job.venue}</p>
                 </div>
                 <StatusPill status={app.status} />
               </div>
@@ -159,7 +159,7 @@ export function ApplicationsList({ applications }: { applications: WorkerApplica
                     Withdraw
                   </button>
                 ) : null}
-                <span className="ml-auto text-xs text-[#9ca3af]">Applied {formatMytDate(app.appliedAt)}</span>
+                <span className="ml-auto text-xs text-[#6b7280]">Applied {formatMytDate(app.appliedAt)}</span>
               </div>
             </li>
           ))}

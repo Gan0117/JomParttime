@@ -96,19 +96,19 @@ export function LiveCameraCapture({
     <section className="overflow-hidden rounded-[20px] bg-[#09090b] text-white">
       {/* Top HUD Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#27272a] px-4 py-3 sm:px-5">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1d4ed8] px-3 py-1 text-xs font-semibold text-white">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#1d4ed8] px-3 py-1 text-xs font-semibold text-white">
             <Camera className="h-3.5 w-3.5" />
             {eventLabel}
           </span>
-          <span className="truncate text-xs text-[#a1a1aa]">{venue}</span>
+          <span className="truncate text-xs text-[#d4d4d8]" title={venue}>{venue}</span>
         </div>
 
         <span
           className={
             geo.status === "ready"
-              ? "inline-flex items-center gap-1.5 rounded-full bg-[#dcfce7]/15 px-2.5 py-1 text-xs font-medium text-[#22c55e]"
-              : "inline-flex items-center gap-1.5 rounded-full bg-[#27272a] px-2.5 py-1 text-xs font-medium text-[#a1a1aa]"
+              ? "inline-flex items-center gap-1.5 rounded-full bg-[#dcfce7]/15 px-2.5 py-1 text-xs font-medium text-[#4ade80]"
+              : "inline-flex items-center gap-1.5 rounded-full bg-[#27272a] px-2.5 py-1 text-xs font-medium text-[#d4d4d8]"
           }
         >
           <MapPin className="h-3.5 w-3.5" />
@@ -137,7 +137,7 @@ export function LiveCameraCapture({
               {cameraError ??
                 "Live camera access is required for attendance verification."}
             </p>
-            <p className="mt-1 text-xs text-[#a1a1aa]">
+            <p className="mt-1 text-xs text-[#d4d4d8]">
               Gallery uploads are disabled to protect evidence integrity.
             </p>
             <Button
@@ -182,7 +182,7 @@ export function LiveCameraCapture({
             <span className="h-12 w-12 rounded-full border-2 border-[#09090b]" />
           )}
         </button>
-        <p className="text-xs text-[#a1a1aa]">
+        <p className="text-xs text-[#d4d4d8]">
           {isSubmitting
             ? "Hashing & burning server watermark..."
             : `Tap shutter to capture live ${eventLabel} evidence`}

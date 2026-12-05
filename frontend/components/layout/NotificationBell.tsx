@@ -224,7 +224,7 @@ export function NotificationBell({ role }: { role: ShellRole }) {
                             {item.title}
                           </span>
                           <span className="mt-0.5 block break-words text-[12.5px] leading-snug text-[#6b7280]">{item.body}</span>
-                          <span className="mt-1 block text-[11.5px] text-[#9ca3af]">
+                          <span className="mt-1 block text-[11.5px] text-[#6b7280]">
                             {timeAgo(item.at, now)}
                             {isUnread ? <span className="font-semibold text-[#1d4ed8]"> · New</span> : null}
                           </span>

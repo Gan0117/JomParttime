@@ -60,8 +60,8 @@ export function PicVerifyCard({ item: initialItem }: PicVerifyCardProps) {
   return (
     <article className="rounded-[20px] border border-[#e5e7eb] bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#f0f1f4] pb-4">
-        <div>
-          <h2 className="font-heading text-lg font-semibold text-[#09090b]">
+        <div className="min-w-0 flex-1">
+          <h2 className="break-words font-heading text-lg font-semibold text-[#09090b]">
             {item.workerName}
           </h2>
           {item.workerHeadline && (
@@ -156,7 +156,7 @@ export function PicVerifyCard({ item: initialItem }: PicVerifyCardProps) {
                 variant="outline"
                 disabled={isSubmitting}
                 onClick={() => handleDecision("flag")}
-                className="h-11 rounded-full border-[#fecaca] bg-white px-5 text-sm font-semibold text-[#b91c1c] hover:bg-[#fee2e2]"
+                className="h-11 rounded-full border-[#fecaca] bg-white px-5 text-sm font-semibold text-[#b91c1c] hover:bg-[#fee2e2] hover:text-[#b91c1c]"
               >
                 <AlertTriangle className="mr-2 h-4 w-4" />
                 Flag for Review

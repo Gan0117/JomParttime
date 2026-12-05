@@ -18,10 +18,10 @@ export function StatTile({ label, value, icon: Icon, tone = "neutral", href }: {
   }[tone];
   const body = (
     <>
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
         <Icon className={`h-3.5 w-3.5 shrink-0 ${toneClass}`} />
         <span className="min-w-0 flex-1">{label}</span>
-        {href ? <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#d1d5db] transition-colors group-hover:text-[#1d4ed8]" aria-hidden /> : null}
+        {href ? <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#6b7280] transition-colors group-hover:text-[#1d4ed8]" aria-hidden /> : null}
       </p>
       <p className="mt-1 font-heading text-2xl font-bold tabular-nums text-[#09090b]">{value}</p>
     </>
@@ -61,13 +61,13 @@ export function Panel({ title, href, linkLabel = "View all", id, children }: {
 }
 
 export function EmptyLine({ children }: { children: React.ReactNode }) {
-  return <p className="py-2 text-sm text-[#9ca3af]">{children}</p>;
+  return <p className="py-2 text-sm text-[#6b7280]">{children}</p>;
 }
 
 export function DashboardHeading({ eyebrow, title, subtitle }: { eyebrow: string; title: string; subtitle: string }) {
   return (
     <div className="mb-6">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">{eyebrow}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">{eyebrow}</p>
       <h1 className="mt-1.5 font-heading text-2xl font-bold tracking-[-0.02em] text-[#09090b] sm:text-[32px] sm:leading-[38px]">
         {title}
       </h1>

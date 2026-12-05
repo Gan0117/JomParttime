@@ -185,7 +185,7 @@ function CaptureEditFormInner({
             Edit Captured Shift
           </DialogTitle>
           {group.isMultiDay && (
-            <span className="rounded-full bg-[#eef2ff] px-2.5 py-0.5 text-xs font-semibold text-[#6d6ce8]">
+            <span className="rounded-full bg-[#eef2ff] px-2.5 py-0.5 text-xs font-semibold text-[#4338ca]">
               {group.dayCount} days ({group.dateRangeLabel})
             </span>
           )}

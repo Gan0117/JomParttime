@@ -16,7 +16,7 @@ export default async function MyPassportPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">My Work Passport</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">My Work Passport</p>
       <p className="mt-1.5 mb-6 text-sm text-[#6b7280] sm:text-base">
         Built only from PIC-verified shifts and published employer reviews. This is what people see when you share
         your link.

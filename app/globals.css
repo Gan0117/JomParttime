@@ -12,7 +12,7 @@
   --secondary: 220 14% 96%;          /* #f3f4f6 */
   --secondary-foreground: 222 47% 11%;
   --muted: 220 14% 96%;              /* #f3f4f6 */
-  --muted-foreground: 220 9% 46%;    /* #6b7280 */
+  --muted-foreground: 220 9% 40%;    /* #5d6470 — WCAG AA on white & #f3f4f6 */
   --accent: 241 73% 67%;             /* #6d6ce8 ILMU Periwinkle Indigo */
   --accent-foreground: 0 0% 100%;
   --destructive: 0 72% 51%;          /* #dc2626 */

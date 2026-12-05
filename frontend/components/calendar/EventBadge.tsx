@@ -40,7 +40,7 @@ export function EventSourceBadge({ source }: { source: CalendarEventSource }) {
   }
 
   return (
-    <span className="inline-flex items-center rounded-full border border-[#c7d2fe] bg-[#eef2ff] px-2.5 py-0.5 text-xs font-medium text-[#6d6ce8]">
+    <span className="inline-flex items-center rounded-full border border-[#c7d2fe] bg-[#eef2ff] px-2.5 py-0.5 text-xs font-medium text-[#4338ca]">
       External Chat
     </span>
   );

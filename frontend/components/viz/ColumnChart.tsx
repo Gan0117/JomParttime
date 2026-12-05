@@ -48,7 +48,7 @@ export function ColumnChart({
         {[0, 0.5, 1].map((t) => (
           <div key={t} className="absolute inset-x-0 border-t border-dashed" style={{ bottom: `${t * 100}%`, borderColor: t === 0 ? VIZ.grid : "#f3f4f6" }}>
             {t > 0 ? (
-              <span className="absolute -top-2 right-0 bg-white pl-1 text-[10px] tabular-nums text-[#9ca3af]">{formatValue(niceMax * t, unit)}</span>
+              <span className="absolute -top-2 right-0 bg-white pl-1 text-[10px] tabular-nums text-[#6b7280]">{formatValue(niceMax * t, unit)}</span>
             ) : null}
           </div>
         ))}
@@ -105,7 +105,7 @@ export function ColumnChart({
         {data.map((d, i) => (
           <span
             key={d.key}
-            className={`min-w-0 flex-1 text-center text-[10.5px] tabular-nums text-[#9ca3af] ${
+            className={`min-w-0 flex-1 text-center text-[10.5px] tabular-nums text-[#6b7280] ${
               showEveryLabel ? "truncate" : `overflow-visible whitespace-nowrap ${(data.length - 1 - i) % 4 ? "max-sm:invisible" : ""}`
             }`}
           >

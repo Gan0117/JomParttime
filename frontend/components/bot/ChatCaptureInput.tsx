@@ -262,7 +262,7 @@ export function ChatCaptureInput({
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eef2ff] px-2.5 py-0.5 text-xs font-medium text-[#6d6ce8]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eef2ff] px-2.5 py-0.5 text-xs font-medium text-[#4338ca]">
             <Sparkles className="h-3.5 w-3.5" />
             JomParttime Bot · ILMU AI
           </span>
@@ -457,7 +457,7 @@ export function ChatCaptureInput({
         <section className="rounded-[20px] border border-[#e5e7eb] bg-white p-5 sm:p-6">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
                 CAPTURED SHIFTS
               </p>
               <h2 className="mt-1 font-heading text-lg font-semibold text-[#09090b]">
@@ -510,7 +510,7 @@ export function ChatCaptureInput({
                             {cap.source}
                           </span>
                           {group.isMultiDay && (
-                            <span className="rounded-full bg-[#eef2ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#6d6ce8]">
+                            <span className="rounded-full bg-[#eef2ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#4338ca]">
                               {group.dayCount} days
                             </span>
                           )}

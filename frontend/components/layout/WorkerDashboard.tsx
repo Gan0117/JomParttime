@@ -26,21 +26,21 @@ export function WorkerDashboard({ data, fullName }: { data: WorkerDashboardDto; 
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:18px_18px] [mask-image:linear-gradient(to_left,black,transparent_70%)]"
         />
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/50">Worker dashboard</p>
-            <h1 className="mt-1.5 font-heading text-2xl font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-[38px]">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#d4d4d8]">Worker dashboard</p>
+            <h1 className="mt-1.5 break-words font-heading text-2xl font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-[38px]">
               Welcome back, {firstName}
             </h1>
-            <p className="mt-1.5 max-w-md text-sm text-white/60">
+            <p className="mt-1.5 max-w-md text-sm text-[#d4d4d8]">
               {stats.confirmedCommitments
                 ? `${stats.confirmedCommitments} confirmed shift${stats.confirmedCommitments === 1 ? "" : "s"} ahead. Every verified one grows your Work Passport.`
                 : "No shifts booked yet. Find one in the marketplace and start your verified record."}
             </p>
           </div>
-          <div className="flex gap-4 sm:gap-8">
+          <div className="flex flex-wrap justify-center gap-3 sm:justify-start sm:gap-8">
             <Link href="/passport" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <RingGauge dark value={data.passport.completion.percent / 100} center={`${data.passport.completion.percent}%`} caption="complete" size={96} className="h-20 w-20 sm:h-24 sm:w-24" label={`Passport ${data.passport.completion.percent}% complete`} />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50 transition-colors group-hover:text-white">Passport</span>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#d4d4d8] transition-colors group-hover:text-white">Passport</span>
             </Link>
             <Link href="/reviews" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <RingGauge
@@ -52,7 +52,7 @@ export function WorkerDashboard({ data, fullName }: { data: WorkerDashboardDto; 
                 size={96} className="h-20 w-20 sm:h-24 sm:w-24"
                 label={`Average rating ${reputation.averageRating ?? "none"} out of 5`}
               />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50 transition-colors group-hover:text-white">Rating</span>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#d4d4d8] transition-colors group-hover:text-white">Rating</span>
             </Link>
             <Link href="/applications" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <RingGauge
@@ -63,7 +63,7 @@ export function WorkerDashboard({ data, fullName }: { data: WorkerDashboardDto; 
                 size={96} className="h-20 w-20 sm:h-24 sm:w-24"
                 label={`${applicationMix.accepted} of ${totalApps} applications selected`}
               />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50 transition-colors group-hover:text-white">Hit rate</span>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#d4d4d8] transition-colors group-hover:text-white">Hit rate</span>
             </Link>
           </div>
         </div>
@@ -166,7 +166,7 @@ export function WorkerDashboard({ data, fullName }: { data: WorkerDashboardDto; 
 
         <aside className="space-y-4">
           <section className="rounded-[20px] border border-[#e5e7eb] p-5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">Application mix</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">Application mix</p>
             <p className="mt-1 font-heading text-xl font-bold tabular-nums text-[#09090b]">{totalApps} total</p>
             <div className="mt-3">
               <SegmentBar
@@ -201,7 +201,7 @@ export function WorkerDashboard({ data, fullName }: { data: WorkerDashboardDto; 
               <EmptyLine>Nothing booked.</EmptyLine>
             )}
           </Panel>
-          <Link href="/marketplace" className="flex h-12 items-center justify-center gap-2 rounded-full bg-[#1d4ed8] text-sm font-semibold text-white">
+          <Link href="/marketplace" className="flex h-12 items-center justify-center gap-2 rounded-full bg-[#1d4ed8] text-sm font-semibold text-white transition-colors hover:bg-[#1e40af]">
             <Search className="h-4 w-4" />
             Find shifts
           </Link>

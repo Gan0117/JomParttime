@@ -187,11 +187,11 @@ export function EmployerBotWorkspace({
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-8">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eef2ff] px-2.5 py-0.5 text-xs font-medium text-[#6d6ce8]">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eef2ff] px-2.5 py-0.5 text-xs font-medium text-[#4338ca]">
           <Sparkles className="h-3.5 w-3.5" />
           Employer / PIC Mode · ILMU AI
         </span>
-        <h1 className="mt-2 font-heading text-2xl font-bold tracking-[-0.02em] text-[#09090b] sm:text-[32px] sm:leading-[38px]">
+        <h1 className="mt-2 break-words font-heading text-2xl font-bold tracking-[-0.02em] text-[#09090b] sm:text-[32px] sm:leading-[38px]">
           {companyName} — Bot Workspace
         </h1>
         <p className="mt-1.5 text-sm text-[#6b7280] sm:text-base">
@@ -205,7 +205,7 @@ export function EmployerBotWorkspace({
         <section className="rounded-[20px] border border-[#e5e7eb] bg-white p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
                 CONNECT EMPLOYER TELEGRAM BOT
               </p>
               <h2 className="mt-1 font-heading text-lg font-semibold text-[#09090b]">

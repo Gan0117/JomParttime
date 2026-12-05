@@ -17,7 +17,7 @@ function initials(name: string): string {
 }
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
-  return <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">{children}</p>;
+  return <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">{children}</p>;
 }
 
 /** Hero identity card (obsidian showcase, DESIGN.md §Public Work Passport) with reputation ring. */
@@ -50,8 +50,8 @@ export function PassportHeroCard({ passport }: { passport: PublicPassportDto }) 
               <BadgeCheck className="h-3.5 w-3.5" />
               Verified on JomParttime
             </span>
-            <h1 className="mt-2 font-heading text-2xl font-bold tracking-[-0.025em] sm:text-[32px] sm:leading-[38px]">{worker.name}</h1>
-            <p className="mt-1 text-sm text-white/70 sm:text-base">{worker.headline ?? "Part-time professional"}</p>
+            <h1 className="mt-2 break-words font-heading text-2xl font-bold tracking-[-0.025em] sm:text-[32px] sm:leading-[38px]">{worker.name}</h1>
+            <p className="mt-1 break-words text-sm text-[#d4d4d8] sm:text-base">{worker.headline ?? "Part-time professional"}</p>
           </div>
         </div>
         <figure className="flex flex-col items-center gap-1.5">
@@ -63,15 +63,15 @@ export function PassportHeroCard({ passport }: { passport: PublicPassportDto }) 
             size={104}
             label={`Average employer rating ${reputation.averageRating ?? "not yet rated"} out of 5`}
           />
-          <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50">Employer rating</figcaption>
+          <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#d4d4d8]">Employer rating</figcaption>
         </figure>
       </div>
-      <dl className="relative mt-6 grid grid-cols-3 gap-3 border-t border-white/10 pt-5">
+      <dl className="relative mt-6 grid grid-cols-3 gap-2 border-t border-white/10 pt-5 sm:gap-3">
         {stats.map(({ icon: Icon, label, value }) => (
-          <div key={label}>
-            <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/50">
-              <Icon className="h-3.5 w-3.5" />
-              {label}
+          <div key={label} className="min-w-0">
+            <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#d4d4d8]">
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{label}</span>
             </dt>
             <dd className="mt-1 font-heading text-2xl font-bold tabular-nums sm:text-[28px]">{value}</dd>
           </div>
@@ -82,7 +82,7 @@ export function PassportHeroCard({ passport }: { passport: PublicPassportDto }) 
 }
 
 function ChipList({ items, empty }: { items: string[]; empty: string }) {
-  if (!items.length) return <p className="text-sm text-[#9ca3af]">{empty}</p>;
+  if (!items.length) return <p className="text-sm text-[#6b7280]">{empty}</p>;
   return (
     <div className="flex flex-wrap gap-1.5">
       {items.map((item) => (

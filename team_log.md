@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 11:32 MYT  
-**Current Sprint / Phase:** Performance & Navigation Speed Optimization (`perf/reduce-navigation-latency` → `main`)  
+**Last updated:** 2026-12-05 11:47 MYT  
+**Current Sprint / Phase:** UI/UX Audit & `DESIGN.md` Alignment (`polish/uiux-design-alignment`)  
 **Build Status:** Passing (`npm test` 81/81, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -128,6 +128,15 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 11:47 MYT — Senior UI/UX Designer & Frontend Engineer — UI/UX Audit & `DESIGN.md` Alignment (`polish/uiux-design-alignment`)
+- **Branch:** `polish/uiux-design-alignment` (branched from `main` @ `f02c963`)
+- **UI/UX, Contrast & Overflow Fixes:**
+  - **Core `shadcn/ui` & CSS Tokens (`app/globals.css`, `frontend/components/ui/{button,badge,tabs,select,card,dialog}.tsx`):** Fixed `outline` and `ghost` button/badge hover states (`hover:bg-[#f3f4f6] hover:text-[#09090b]` instead of `hover:bg-accent`), fixed `SelectItem` focus states, darkened `--muted-foreground` (`220 9% 40%`) and `TabsTrigger` inactive text (`#4b5563`) for WCAG AA contrast on `#f3f4f6`, aligned `Card` (`shadow-none`) and `DialogContent` (`rounded-2xl`, soft overlay shadow) with `DESIGN.md`.
+  - **WCAG AA Text Contrast & Dark Showcase Cards:** Upgraded `#9ca3af` eyebrows/labels/empty states/chart axes to `#6b7280` across `DashboardParts`, `WorkerDashboard`, `EmployerDashboard`, `LandingPage`, `NotificationBell`, `LoginForm`, `RegisterForm`, `WorkerProfileForm`, `TelegramConnectCard`, `ShiftCalendar`, `JobCard`, `ApplicationsList`, `PassportView`, `PassportSettingsCard`, `PassportCompletionCard`, `ColumnChart`, `HBarList`, `LifecycleStepper`, and `app/(dashboard)/**` pages; upgraded ILMU AI small-text badges on `#eef2ff` from `#6d6ce8` to `#4338ca` (`ComCardUpload`, `ComCardReviewForm`, `EventBadge`, `CaptureEditDialog`, `ChatCaptureInput`, `ExtractionPreviewCard`, `EmployerBotWorkspace`); upgraded dark-card secondary text from `text-white/50`/`text-[#a1a1aa]`/`text-[#71717a]` to `#d4d4d8`/`#a1a1aa` (`LandingPage`, `WorkerDashboard`, `EmployerDashboard`, `LiveCameraCapture`, `PassportView`).
+  - **375px Mobile Ergonomics & Zero Text Overflow:** Added `min-w-0 flex-1` and `break-words`/`truncate` on dynamic titles/venues/hashes (`WorkerProfileForm` `minmax(0,1fr)`, `ShiftCalendar` 2-col mobile filter `TabsList` + `break-words`, `LiveCameraCapture` `min-w-0` venue bar, `WatermarkPreview` wrapping header + `title` on SHA-256, `PicVerifyCard` `min-w-0` + explicit red hover, `JobCard`, `ApplicantCard`, `ApplicationsList`, `PassportView` 3-col hero stats, `PassportSettingsCard` toggle rows).
+- **Files Modified:** `app/globals.css`, `frontend/components/ui/{button,badge,tabs,select,card,dialog}.tsx`, `frontend/components/layout/{NotificationBell,LandingPage,DashboardParts,WorkerDashboard,EmployerDashboard}.tsx`, `frontend/components/profile/{LoginForm,RegisterForm,ComCardUpload,ComCardReviewForm,WorkerProfileForm}.tsx`, `frontend/components/bot/{CaptureEditDialog,ChatCaptureInput,EmployerBotWorkspace,ExtractionPreviewCard,TelegramConnectCard}.tsx`, `frontend/components/calendar/{EventBadge,ShiftCalendar}.tsx`, `frontend/components/attendance/{LiveCameraCapture,WatermarkPreview,PicVerifyCard}.tsx`, `frontend/components/marketplace/{JobCard,ApplicantCard,ApplicationsList}.tsx`, `frontend/components/passport/{PassportView,PassportSettingsCard,PassportCompletionCard}.tsx`, `frontend/components/viz/{ColumnChart,HBarList,LifecycleStepper}.tsx`, `app/(dashboard)/{applications,attendance,attendance/[applicationId],employer/jobs,employer/jobs/[id]/attendance,employer/profile,marketplace,passport,reviews}/page.tsx`, `team_log.md`.
+- **Validation:** `npm test` (81/81 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-05 11:32 MYT — P1 / Antigravity — Performance & Navigation Speed Optimization (`perf/reduce-navigation-latency`)
 - **Branch:** `perf/reduce-navigation-latency` → `main`

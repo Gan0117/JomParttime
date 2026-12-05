@@ -181,7 +181,7 @@ export function ExtractionPreviewCard({
   return (
     <section className="overflow-hidden rounded-[20px] border border-[#c7d2fe] bg-white">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c7d2fe] bg-[#eef2ff] px-5 py-3.5 sm:px-6">
-        <div className="flex items-center gap-2 text-sm font-semibold text-[#6d6ce8]">
+        <div className="flex items-center gap-2 text-sm font-semibold text-[#4338ca]">
           <Sparkles className="h-4 w-4 shrink-0" />
           <span>
             {extraction
@@ -190,7 +190,7 @@ export function ExtractionPreviewCard({
           </span>
         </div>
         {extraction && (
-          <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-xs font-medium text-[#6d6ce8]">
+          <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-xs font-medium text-[#4338ca]">
             Confidence {Math.round(extraction.confidence * 100)}%
           </span>
         )}
@@ -311,7 +311,7 @@ export function ExtractionPreviewCard({
                 End date (optional)
               </label>
               {expandedDates.length > 1 && (
-                <span className="rounded-full bg-[#eef2ff] px-2 py-0.5 text-[11px] font-semibold text-[#6d6ce8]">
+                <span className="rounded-full bg-[#eef2ff] px-2 py-0.5 text-[11px] font-semibold text-[#4338ca]">
                   {expandedDates.length} shift days
                 </span>
               )}
@@ -384,7 +384,7 @@ export function ExtractionPreviewCard({
                 Hourly rate (MYR/hr)
               </label>
               {detectedPay && (
-                <span className="rounded-full bg-[#eef2ff] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#6d6ce8]">
+                <span className="rounded-full bg-[#eef2ff] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#4338ca]">
                   Detected: {detectedPay.label}
                 </span>
               )}

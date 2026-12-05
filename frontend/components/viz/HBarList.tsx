@@ -23,7 +23,7 @@ export function HBarList({ rows, max, ariaLabel }: { rows: HBarRow[]; max?: numb
             />
           </span>
           <span className="min-w-[40px] text-right font-semibold tabular-nums text-[#111827]">{row.display ?? row.value}</span>
-          {row.note ? <span className="col-span-3 text-[11.5px] text-[#9ca3af]">{row.note}</span> : null}
+          {row.note ? <span className="col-span-3 text-[11.5px] text-[#6b7280]">{row.note}</span> : null}
         </li>
       ))}
     </ul>

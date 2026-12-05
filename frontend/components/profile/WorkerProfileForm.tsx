@@ -140,10 +140,10 @@ export function WorkerProfileForm({ initialProfile }: WorkerProfileFormProps) {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-8">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
           WORKER PROFILE &amp; COMCARD
         </p>
-        <h1 className="mt-1.5 font-heading text-2xl font-bold tracking-[-0.02em] text-[#09090b] sm:text-[32px] sm:leading-[38px]">
+        <h1 className="mt-1.5 break-words font-heading text-2xl font-bold tracking-[-0.02em] text-[#09090b] sm:text-[32px] sm:leading-[38px]">
           {profile.fullName}
         </h1>
         <p className="mt-1.5 text-sm text-[#6b7280] sm:text-base">
@@ -152,7 +152,7 @@ export function WorkerProfileForm({ initialProfile }: WorkerProfileFormProps) {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_340px]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
           <ComCardUpload
             comCardSignedUrl={profile.comCardSignedUrl}
@@ -206,7 +206,7 @@ export function WorkerProfileForm({ initialProfile }: WorkerProfileFormProps) {
 
           <section className="rounded-[20px] border border-[#e5e7eb] bg-white p-5 sm:p-6">
             <div className="mb-5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
                 PROFILE DETAILS
               </p>
               <h2 className="mt-1 font-heading text-lg font-semibold text-[#09090b]">

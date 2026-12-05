@@ -71,7 +71,7 @@ export function LoginForm() {
   return (
     <div className="w-full rounded-[20px] border border-[#e5e7eb] bg-white p-6 sm:p-8">
       <div className="mb-6">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
           SIGN IN
         </p>
         <h1 className="mt-1.5 font-heading text-2xl font-bold tracking-[-0.02em] text-[#09090b]">

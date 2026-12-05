@@ -109,7 +109,7 @@ export function ShiftCalendar({
       {/* Header + Action Bar */}
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
             UNIFIED SHIFT SCHEDULE · MYT (UTC+8)
           </p>
           <h1 className="mt-1.5 font-heading text-2xl font-bold tracking-[-0.02em] text-[#09090b] sm:text-[32px] sm:leading-[38px]">
@@ -142,9 +142,9 @@ export function ShiftCalendar({
       </div>
 
       {/* Summary KPI Strip */}
-      <div className="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
+      <div className="mb-6 grid grid-cols-3 gap-2 sm:gap-4">
         <div className="rounded-2xl border border-[#e5e7eb] bg-white p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
             CONFIRMED
           </p>
           <p className="mt-1 font-heading text-2xl font-bold text-[#15803d] tabular-nums">
@@ -152,7 +152,7 @@ export function ShiftCalendar({
           </p>
         </div>
         <div className="rounded-2xl border border-[#e5e7eb] bg-white p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
             PENDING REVIEW
           </p>
           <p className="mt-1 font-heading text-2xl font-bold text-[#b45309] tabular-nums">
@@ -160,7 +160,7 @@ export function ShiftCalendar({
           </p>
         </div>
         <div className="rounded-2xl border border-[#e5e7eb] bg-white p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
             CONFLICTS
           </p>
           <p className="mt-1 font-heading text-2xl font-bold text-[#b91c1c] tabular-nums">
@@ -176,7 +176,7 @@ export function ShiftCalendar({
           onValueChange={(v) => setFilter(v as FilterTab)}
           className="w-full sm:w-auto"
         >
-          <TabsList className="grid h-11 w-full grid-cols-4 rounded-full bg-[#f3f4f6] p-1 sm:inline-flex sm:w-auto">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-2xl bg-[#f3f4f6] p-1 sm:inline-flex sm:h-11 sm:w-auto sm:rounded-full">
             <TabsTrigger value="ALL" className="rounded-full text-xs sm:px-4">
               All ({initialSummary.total})
             </TabsTrigger>
@@ -272,8 +272,8 @@ export function ShiftCalendar({
                     )}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-heading text-base font-semibold text-[#09090b]">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="break-words font-heading text-base font-semibold text-[#09090b]">
                           {event.title}
                         </h3>
                         {event.companyName && (

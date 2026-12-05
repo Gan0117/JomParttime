@@ -123,7 +123,7 @@ export function ComCardUpload({
     <section className="rounded-[20px] border border-[#e5e7eb] bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eef2ff] px-2.5 py-0.5 text-xs font-medium text-[#6d6ce8]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eef2ff] px-2.5 py-0.5 text-xs font-medium text-[#4338ca]">
             <Sparkles className="h-3.5 w-3.5" />
             ILMU AI ComCard Parser
           </span>

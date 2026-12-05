@@ -24,7 +24,7 @@ export function PassportCompletionCard({
           label={`Passport ${completion.percent}% complete`}
         />
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">Passport completion</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">Passport completion</p>
           <p className="mt-0.5 font-heading text-lg font-bold text-[#09090b]">
             {done} of {completion.items.length} done
           </p>

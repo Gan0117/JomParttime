@@ -36,7 +36,7 @@ export default async function WorkerAttendanceDetailPage({
         </Link>
 
         <div className="mt-4 mb-8">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
             COMPULSORY LIVE CAMERA ATTENDANCE
           </p>
           <h1 className="mt-1.5 font-heading text-2xl font-bold tracking-[-0.02em] text-[#09090b] sm:text-[32px] sm:leading-[38px]">
@@ -138,7 +138,7 @@ export default async function WorkerAttendanceDetailPage({
 
           <aside>
             <div className="sticky top-6 rounded-[20px] border border-[#e5e7eb] bg-white p-6">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
                 ATTENDANCE TIMELINE
               </p>
               <ol className="mt-4 space-y-4 border-l border-[#e5e7eb] pl-4 text-sm">

@@ -81,7 +81,7 @@ export function TelegramConnectCard({
     <section className="rounded-[20px] border border-[#e5e7eb] bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
             AUTOMATED TELEGRAM CAPTURE
           </p>
           <h2 className="mt-1 font-heading text-lg font-semibold text-[#09090b]">

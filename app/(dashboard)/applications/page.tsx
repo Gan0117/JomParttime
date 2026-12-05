@@ -14,7 +14,7 @@ export default async function ApplicationsPage() {
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">My applications</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">My applications</p>
       <h1 className="mt-1.5 font-heading text-2xl font-bold tracking-[-0.02em] text-[#09090b] sm:text-[32px] sm:leading-[38px]">
         Application status
       </h1>

@@ -115,12 +115,12 @@ export function PassportSettingsCard({
       </div>
 
       <div className="mt-4 space-y-3 border-t border-[#e5e7eb] pt-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
           Public section controls
         </p>
         {SECTION_TOGGLES.map((item) => (
           <div key={item.key} className="flex items-start justify-between gap-4">
-            <div className={!visible ? "opacity-50" : undefined}>
+            <div className={`min-w-0 flex-1 ${!visible ? "opacity-50" : ""}`}>
               <p className="text-[13px] font-medium text-[#111827]">{item.label}</p>
               <p className="text-[12px] text-[#6b7280]">{item.description}</p>
             </div>
@@ -143,7 +143,7 @@ export function PassportSettingsCard({
           type="button"
           onClick={copy}
           disabled={!visible}
-          className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#1d4ed8] px-4 text-sm font-semibold text-white disabled:bg-[#f3f4f6] disabled:text-[#9ca3af]"
+          className="inline-flex h-11 items-center gap-1.5 rounded-full bg-[#1d4ed8] px-4 text-sm font-semibold text-white disabled:bg-[#f3f4f6] disabled:text-[#6b7280]"
         >
           {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
           Copy Passport Link

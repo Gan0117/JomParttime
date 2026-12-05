@@ -31,7 +31,7 @@ export function WatermarkPreview({
 
   return (
     <div className="overflow-hidden rounded-[20px] border border-[#e5e7eb] bg-white">
-      <div className="flex items-center justify-between border-b border-[#f0f1f4] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f0f1f4] px-4 py-3">
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803d]">
           <ShieldCheck className="h-4 w-4 text-[#22c55e]" />
           {eventLabel} EVIDENCE RECORDED
@@ -65,7 +65,7 @@ export function WatermarkPreview({
             : "Unavailable"}
         </p>
         {imageHash && (
-          <p className="truncate font-mono text-[11px] text-[#6b7280]">
+          <p className="truncate font-mono text-[11px] text-[#6b7280]" title={imageHash}>
             SHA-256: {imageHash}
           </p>
         )}

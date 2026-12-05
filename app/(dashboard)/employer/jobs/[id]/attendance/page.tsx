@@ -35,7 +35,7 @@ export default async function EmployerJobAttendancePage({
         </Link>
 
         <div className="mt-4 mb-8">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
             PIC ATTENDANCE VERIFICATION
           </p>
           <h1 className="mt-1.5 font-heading text-2xl font-bold tracking-[-0.02em] text-[#09090b] sm:text-[32px] sm:leading-[38px]">

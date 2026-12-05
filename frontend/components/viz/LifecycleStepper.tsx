@@ -20,7 +20,7 @@ export function LifecycleStepper({
     <div aria-label={`Step ${current + 1} of ${steps.length}: ${ended ?? steps[current]}`}>
       <div className="flex items-baseline justify-between gap-2 text-[12px]">
         <span className={cn("font-semibold", ended ? "text-[#6b7280]" : "text-[#111827]")}>{ended ?? steps[current]}</span>
-        <span className="tabular-nums text-[#9ca3af]">
+        <span className="tabular-nums text-[#6b7280]">
           Step {current + 1} of {steps.length}
         </span>
       </div>
@@ -47,13 +47,13 @@ export function LifecycleStepper({
       {showLabels ? (
         <ol className="mt-1 grid grid-cols-5 gap-[3px] text-[10.5px] leading-tight" aria-hidden>
           {steps.map((step, i) => (
-            <li key={step} className={cn("break-words", !ended && i <= current ? "font-semibold text-[#1d4ed8]" : "text-[#9ca3af]")} title={step}>
+            <li key={step} className={cn("break-words", !ended && i <= current ? "font-semibold text-[#1d4ed8]" : "text-[#6b7280]")} title={step}>
               {step}
             </li>
           ))}
         </ol>
       ) : null}
-      <p className="mt-1 text-[11.5px] text-[#9ca3af]">
+      <p className="mt-1 text-[11.5px] text-[#6b7280]">
         {ended ? (ended === "Flagged" ? "PIC is reviewing this shift" : "Journey ended") : next ? `Next: ${next}` : "Journey complete"}
       </p>
     </div>
