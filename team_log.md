@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 16:53 MYT  
-**Current Sprint / Phase:** Bot Minimum-Info Gate, Extra Fields, Overnight/Date Preservation & FCFS Conflict Choice (`fix/bot-min-info-gate-and-fcfs-conflicts` → `main`)  
+**Last updated:** 2026-12-05 17:04 MYT  
+**Current Sprint / Phase:** Mutual-Exclusion Conflict Choice & Auto-Decline (`fix/bot-exclusive-conflict-choice` → `main`)  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -128,6 +128,14 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 17:04 MYT — P1 / Antigravity — Mutual-Exclusion Conflict Choice & Auto-Decline (`fix/bot-exclusive-conflict-choice`)
+- **Branch:** `fix/bot-exclusive-conflict-choice` → `main`
+- **Implemented:**
+  - `backend/services/capture.service.ts`: Updated `confirmCapture`, `batchConfirmCaptures`, and `batchUpdateCaptures` so confirming a shift with no already-confirmed overlap marks it `CONFIRMED`, automatically declines (`CANCELLED`) any overlapping unconfirmed external captures (`PENDING_CONFIRMATION` / `CONFLICTED`, excluding self/batch), and returns `autoDeclined: Array<{ id, title }>` + `autoDeclinedIds`. Already-confirmed Marketplace `Application(ACCEPTED)` and `JobCapture(CONFIRMED)` shifts remain untouched (FCFS).
+  - `frontend/components/bot/ChatCaptureInput.tsx`: Added explicit choice copy (`Overlaps with "..." — choose one. Confirming this shift will automatically decline the overlapping offer.`), `Accept This Shift` / `Accept (N days)` button label on pending-conflict cards, Sonner toast for auto-declined shifts, and hidden Confirm button with red FCFS banner on cards overlapping already-confirmed shifts.
+- **Files Modified:** `backend/services/capture.service.ts`, `frontend/components/bot/ChatCaptureInput.tsx`, `team_log.md`.
+- **Validation:** `npm test` (84/84 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-05 16:53 MYT — P1 / Antigravity — Bot 4-Field Minimum Info Gate, Extra Fields, Overnight/Date Fix & FCFS Conflicts (`fix/bot-min-info-gate-and-fcfs-conflicts`)
 - **Branch:** `fix/bot-min-info-gate-and-fcfs-conflicts` → `main`

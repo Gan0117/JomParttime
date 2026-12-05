@@ -192,6 +192,7 @@ export function ChatCaptureInput({
       const result = await apiClient<{
         captures: JobCaptureDto[];
         conflicts: ScheduleConflictItem[];
+        autoDeclined?: Array<{ id: string; title: string }>;
       }>("/api/captures/batch", {
         method: "PATCH",
         body: JSON.stringify({
@@ -202,12 +203,19 @@ export function ChatCaptureInput({
 
       mergeUpdatedCaptures(result.captures);
 
-      // Refresh full capture list so any overlapping PENDING_CONFIRMATION shifts flagged CONFLICTED update immediately
+      // Refresh full capture list so any auto-declined overlapping shifts update immediately to CANCELLED
       apiClient<{ captures: JobCaptureDto[] }>("/api/captures")
         .then((fresh) => setCaptures(fresh.captures))
         .catch(() => {});
 
-      if (result.conflicts.length > 0) {
+      if (result.autoDeclined && result.autoDeclined.length > 0) {
+        const declinedTitles = Array.from(
+          new Set(result.autoDeclined.map((d) => d.title))
+        ).join(", ");
+        const msg = `Shift confirmed! Automatically declined overlapping shift: ${declinedTitles}.`;
+        setBannerMessage(msg);
+        toast.success(msg);
+      } else if (result.conflicts.length > 0) {
         const msg = `Confirmed ${result.captures.length} shift(s) with overlap warning (${result.conflicts[0].title}).`;
         setBannerMessage(msg);
         toast.warning(msg);
@@ -520,8 +528,13 @@ export function ChatCaptureInput({
                   originalText: cap.originalText,
                   shiftDays: group.dayCount,
                 });
+                const hasConfirmedConflict =
+                  conflictNotice?.kind === "CONFIRMED_FCFS";
+                const hasPendingConflict =
+                  conflictNotice?.kind === "PENDING_CHOICE";
                 const canConfirmGroup =
                   cap.commitmentStatus === "PENDING_CONFIRMATION" &&
+                  !hasConfirmedConflict &&
                   group.items.every((item) => Boolean(item.startAt && item.endAt));
                 const isExpanded = Boolean(expandedGroups[group.groupKey]);
 
@@ -578,12 +591,14 @@ export function ChatCaptureInput({
                           <p
                             className={cn(
                               "mt-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium",
-                              conflictNotice.kind === "CONFIRMED_FCFS"
+                              hasConfirmedConflict
                                 ? "border-[#fecaca] bg-[#fee2e2] text-[#b91c1c]"
                                 : "border-[#fde68a] bg-[#fef3c7] text-[#b45309]"
                             )}
                           >
-                            {conflictNotice.message}
+                            {hasConfirmedConflict
+                              ? `Already booked: conflicts with confirmed shift "${conflictNotice.otherTitle}" (first-come-first-serve). Edit time or cancel.`
+                              : `Overlaps with "${conflictNotice.otherTitle}" — choose one. Confirming this shift will automatically decline the overlapping offer.`}
                           </p>
                         )}
                       </div>
@@ -599,9 +614,13 @@ export function ChatCaptureInput({
                               className="h-9 rounded-full bg-[#09090b] px-4 text-xs font-semibold text-white hover:bg-[#18181b]"
                             >
                               <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
-                              {group.isMultiDay
-                                ? `Confirm (${group.dayCount} days)`
-                                : "Confirm"}
+                              {hasPendingConflict
+                                ? group.isMultiDay
+                                  ? `Accept (${group.dayCount} days)`
+                                  : "Accept This Shift"
+                                : group.isMultiDay
+                                  ? `Confirm (${group.dayCount} days)`
+                                  : "Confirm"}
                             </Button>
                           )}
 
