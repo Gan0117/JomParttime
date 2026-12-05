@@ -1,14 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { Loader2 } from "lucide-react";
+import { useMemo, useState, type FormEvent } from "react";
+import { Loader2, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/frontend/components/ui/input";
 import { Textarea } from "@/frontend/components/ui/textarea";
 import { apiClient, ApiClientError } from "@/frontend/lib/api-client";
 import { JOB_CATEGORIES } from "@/frontend/components/marketplace/JobFilters";
-import { toMytDateInput, toMytTimeInput } from "@/frontend/components/marketplace/format";
+import { formatMytDate, toMytDateInput, toMytTimeInput } from "@/frontend/components/marketplace/format";
+import { expandExtractedJobDates } from "@/shared/lib/capture-dates";
 import type { EmployerJobDto } from "@/shared/validations/job";
 
 interface JobFormProps {
@@ -30,6 +31,9 @@ function numberOrNull(value: string): number | null {
 export function JobForm({ job, onSaved, onCancel }: JobFormProps) {
   const router = useRouter();
   const [saving, setSaving] = useState<"publish" | "draft" | "save" | null>(null);
+  const [endDate, setEndDate] = useState("");
+  const [extraDates, setExtraDates] = useState<string[]>([]);
+  const [specificDate, setSpecificDate] = useState("");
   const [form, setForm] = useState({
     title: job?.title ?? "",
     category: job?.category ?? "",
@@ -48,6 +52,35 @@ export function JobForm({ job, onSaved, onCancel }: JobFormProps) {
 
   function set<K extends keyof typeof form>(key: K, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  const previewDates = useMemo(() => {
+    if (job) return form.jobDate ? [form.jobDate] : [];
+    const rangeDates = expandExtractedJobDates(
+      {
+        jobDate: form.jobDate || null,
+        endDate: endDate.trim() || null,
+        jobDates: [],
+      },
+      14
+    );
+    return Array.from(new Set([...rangeDates, ...extraDates]))
+      .sort((a, b) => a.localeCompare(b))
+      .slice(0, 14);
+  }, [job, form.jobDate, endDate, extraDates]);
+
+  function addSpecificDate() {
+    if (!specificDate) return;
+    if (previewDates.length >= 14) {
+      toast.error("You can create up to 14 shift days at once.");
+      return;
+    }
+    setExtraDates((prev) =>
+      Array.from(new Set([...prev, specificDate])).sort((a, b) =>
+        a.localeCompare(b)
+      )
+    );
+    setSpecificDate("");
   }
 
   async function submit(mode: "publish" | "draft" | "save") {
@@ -75,12 +108,30 @@ export function JobForm({ job, onSaved, onCancel }: JobFormProps) {
         onSaved?.();
         router.refresh();
       } else {
-        const { job: created } = await apiClient<{ job: EmployerJobDto }>("/api/jobs", {
+        const { job: created, jobs } = await apiClient<{
+          job: EmployerJobDto;
+          jobs?: EmployerJobDto[];
+        }>("/api/jobs", {
           method: "POST",
-          body: JSON.stringify({ ...payload, publish: mode === "publish" }),
+          body: JSON.stringify({
+            ...payload,
+            endDate: endDate.trim() || null,
+            ...(previewDates.length > 1 ? { jobDates: previewDates } : {}),
+            publish: mode === "publish",
+          }),
         });
-        toast.success(mode === "publish" ? "Shift published to the marketplace." : "Draft saved.");
-        router.push(`/employer/jobs/${created.id}`);
+        const count = jobs?.length ?? 1;
+        if (count > 1) {
+          toast.success(
+            mode === "publish"
+              ? `Published ${count} shifts to the marketplace.`
+              : `Saved ${count} draft shifts.`
+          );
+          router.push("/employer/jobs");
+        } else {
+          toast.success(mode === "publish" ? "Shift published to the marketplace." : "Draft saved.");
+          router.push(`/employer/jobs/${created.id}`);
+        }
       }
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Unable to save job.");
@@ -123,16 +174,22 @@ export function JobForm({ job, onSaved, onCancel }: JobFormProps) {
           <Input required value={form.venue} onChange={(e) => set("venue", e.target.value)} placeholder="e.g. Suria KLCC" className={fieldClass} />
         </label>
         <label className="space-y-1.5">
-          <span className={labelClass}>Address</span>
+          <span className={labelClass}>Address (optional)</span>
           <Input value={form.address} onChange={(e) => set("address", e.target.value)} className={fieldClass} />
         </label>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className={job ? "grid grid-cols-1 gap-4 sm:grid-cols-3" : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"}>
         <label className="space-y-1.5">
-          <span className={labelClass}>Date (MYT) *</span>
+          <span className={labelClass}>{job ? "Date (MYT) *" : "Start date (MYT) *"}</span>
           <Input required type="date" value={form.jobDate} onChange={(e) => set("jobDate", e.target.value)} className={fieldClass} />
         </label>
+        {!job ? (
+          <label className="space-y-1.5">
+            <span className={labelClass}>End date (optional)</span>
+            <Input type="date" min={form.jobDate || undefined} value={endDate} onChange={(e) => setEndDate(e.target.value)} className={fieldClass} />
+          </label>
+        ) : null}
         <label className="space-y-1.5">
           <span className={labelClass}>Start time *</span>
           <Input required type="time" value={form.startTime} onChange={(e) => set("startTime", e.target.value)} className={fieldClass} />
@@ -142,6 +199,59 @@ export function JobForm({ job, onSaved, onCancel }: JobFormProps) {
           <Input required type="time" value={form.endTime} onChange={(e) => set("endTime", e.target.value)} className={fieldClass} />
         </label>
       </div>
+
+      {!job ? (
+        <div className="rounded-2xl border border-[#e5e7eb] bg-[#fafafa] p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#374151]">
+              Non-consecutive dates (optional, max 14 days total)
+            </span>
+            {previewDates.length > 1 ? (
+              <span className="rounded-full bg-[#eef2ff] px-2.5 py-0.5 text-xs font-semibold text-[#4338ca] tabular-nums">
+                {previewDates.length} shift days will be created
+              </span>
+            ) : null}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Input
+              type="date"
+              aria-label="Add specific date"
+              value={specificDate}
+              onChange={(e) => setSpecificDate(e.target.value)}
+              className="h-10 w-auto min-w-[160px] rounded-full border-[#e5e7eb] bg-white px-3 text-xs"
+            />
+            <button
+              type="button"
+              onClick={addSpecificDate}
+              disabled={!specificDate}
+              className="inline-flex h-10 items-center gap-1 rounded-full border border-[#e5e7eb] bg-white px-3.5 text-xs font-medium text-[#111827] hover:bg-[#f3f4f6] disabled:opacity-50"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add specific date
+            </button>
+          </div>
+          {extraDates.length > 0 ? (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {extraDates.map((d) => (
+                <span
+                  key={d}
+                  className="inline-flex items-center gap-1 rounded-full border border-[#e5e7eb] bg-white px-2.5 py-1 text-xs font-medium text-[#111827]"
+                >
+                  {formatMytDate(`${d}T12:00:00+08:00`)}
+                  <button
+                    type="button"
+                    aria-label={`Remove ${d}`}
+                    onClick={() => setExtraDates((prev) => prev.filter((item) => item !== d))}
+                    className="text-[#6b7280] hover:text-[#111827]"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <label className="space-y-1.5">
@@ -160,11 +270,11 @@ export function JobForm({ job, onSaved, onCancel }: JobFormProps) {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label className="space-y-1.5">
-          <span className={labelClass}>Dress code</span>
+          <span className={labelClass}>Dress code (optional)</span>
           <Input value={form.dressCode} onChange={(e) => set("dressCode", e.target.value)} placeholder="e.g. Black tee, black pants" className={fieldClass} />
         </label>
         <label className="space-y-1.5">
-          <span className={labelClass}>Reporting instructions</span>
+          <span className={labelClass}>Reporting instructions (optional)</span>
           <Input value={form.instructions} onChange={(e) => set("instructions", e.target.value)} placeholder="Where and when to report" className={fieldClass} />
         </label>
       </div>

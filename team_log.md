@@ -1,8 +1,8 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 19:18 MYT  
-**Current Sprint / Phase:** Mutual Commitment Cancellation Request & Approval (`feat/mutual-cancellation-approval` → `main`)  
-**Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
+**Last updated:** 2026-12-05 20:33 MYT  
+**Current Sprint / Phase:** Multi-Date Employer Job Posting & Optional Fields (`feat/employer-multidate-job-post` → `main`)  
+**Build Status:** Passing (`npm test` 87/87, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
 | Module | Owner | Branch | Status | Notes |
@@ -128,6 +128,13 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 20:33 MYT — P1 / Antigravity — Multi-Date Employer Job Posting & Optional Fields (`feat/employer-multidate-job-post`)
+- **Validation (`shared/validations/job.ts`):** Extended `createJobSchema` with optional `endDate` and `jobDates` (max 14 days), added `superRefine` validation rejecting `endDate < jobDate`, and ensured `address`, `dressCode`, and `instructions` remain optional (`""` normalised to `null`).
+- **Backend & API (`backend/services/job.service.ts`, `app/api/jobs/route.ts`):** Added `createJobs` using `expandExtractedJobDates` and `prisma.$transaction(...)` to atomically create one `Job` record per unique shift day (up to 14 days), while keeping `createJob` backward-compatible; updated `POST /api/jobs` to return `{ job: jobs[0], jobs }`.
+- **Frontend (`frontend/components/marketplace/JobForm.tsx`):** Added optional End Date range and `+ Add specific date` chip builder with live shift-day count preview (`#eef2ff` / `#4338ca`) and multi-shift redirect to `/employer/jobs`; updated `Address (optional)`, `Dress code (optional)`, and `Reporting instructions (optional)` labels.
+- **Tests (`tests/job-rules.test.ts`):** Added unit tests for optional field normalisation, `endDate` range validation, and 14-day `jobDates` cap.
+- **Validation:** Passing (`npm test`: 87/87 in 31 suites, `npx tsc --noEmit`, `npm run lint`, `npm run build`).
 
 ### 2026-12-05 19:18 MYT — P1 / Antigravity — Mutual Commitment Cancellation Request & Approval (`feat/mutual-cancellation-approval`)
 - **Branch:** `feat/mutual-cancellation-approval` → `main`

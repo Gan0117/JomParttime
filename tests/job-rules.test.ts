@@ -158,4 +158,43 @@ describe("Job validation schemas", () => {
     assert.equal(start.toISOString(), "2026-12-12T16:00:00.000Z");
     assert.equal(end.toISOString(), "2026-12-13T16:00:00.000Z");
   });
+
+  it("treats address, dressCode, and instructions as optional and normalises empty strings to null", () => {
+    const parsed = createJobSchema.parse({
+      ...base,
+      address: "",
+      dressCode: "   ",
+      instructions: "",
+    });
+    assert.equal(parsed.address, null);
+    assert.equal(parsed.dressCode, null);
+    assert.equal(parsed.instructions, null);
+
+    const omitted = createJobSchema.parse(base);
+    assert.equal(omitted.address, undefined);
+    assert.equal(omitted.dressCode, undefined);
+    assert.equal(omitted.instructions, undefined);
+  });
+
+  it("supports multi-date endDate ranges and jobDates up to 14 days", () => {
+    const parsed = createJobSchema.parse({
+      ...base,
+      endDate: "2026-12-16",
+      jobDates: ["2026-12-13", "2026-12-14", "2026-12-20"],
+    });
+    assert.equal(parsed.endDate, "2026-12-16");
+    assert.deepEqual(parsed.jobDates, ["2026-12-13", "2026-12-14", "2026-12-20"]);
+
+    const badRange = createJobSchema.safeParse({
+      ...base,
+      endDate: "2026-12-12",
+    });
+    assert.equal(badRange.success, false);
+
+    const tooManyDates = createJobSchema.safeParse({
+      ...base,
+      jobDates: Array.from({ length: 15 }, (_, idx) => `2026-12-${String(idx + 1).padStart(2, "0")}`),
+    });
+    assert.equal(tooManyDates.success, false);
+  });
 });
