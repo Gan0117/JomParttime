@@ -59,14 +59,30 @@ jomparttime/
 
 ## Demo Accounts
 
-Run `npx prisma db seed` to provision both Supabase Auth and Prisma database records for the demo accounts below (along with 3 Malaysian shift listings in `Asia/Kuala_Lumpur` time):
+Run `npx prisma db seed` to provision both Supabase Auth and Prisma database records for the demo accounts below (along with verified shifts, reviews, bot captures, and marketplace listings in `Asia/Kuala_Lumpur` time):
 
-| Role | Email | Password | Profile |
+| Role | Email | Password | Profile / Showcase Highlight |
 | :--- | :--- | :--- | :--- |
-| **Worker** | `worker@jomparttime.my` | `worker123` | Daniel Tan Wei Ming (Bilingual Event Crew & Brand Ambassador) |
-| **Employer / PIC** | `employer@jomparttime.my` | `employer123` | Aina Razak — KL Events & Experiential Sdn Bhd |
+| **Demo Worker (Showcase)** | `demo-worker@jomparttime.my` | `DemoWorker123!` | Aina Sofea binti Ahmad — 22.5 verified hrs, 3 shifts, 4.7★, Public Passport [`/passport/public/demo-aina-sofea`](https://jom-parttime.vercel.app/passport/public/demo-aina-sofea) |
+| **Demo Employer / PIC (Showcase)** | `demo-employer@jomparttime.my` | `DemoEmployer123!` | Hafiz Rahman — KL Experiential Events Sdn Bhd (PIC verify, mutual review, applicant review, draft bot job) |
+| **Supporting Crew** | `demo-crew@jomparttime.my` | `DemoWorker123!` | Marcus Lim Jun Jie — Pending applicant on tomorrow's Mid Valley shift |
+| **Worker (Legacy)** | `worker@jomparttime.my` | `worker123` | Daniel Tan Wei Ming (Bilingual Event Crew & Brand Ambassador) |
+| **Employer / PIC (Legacy)** | `employer@jomparttime.my` | `employer123` | Aina Razak — KL Events & Experiential Sdn Bhd |
 
 Sign in at `/login` or create a new account at `/register`.
+
+### Live Showcase Walkthrough
+- **Worker Flow (`demo-worker@jomparttime.my`):**
+  1. `/dashboard` & `/passport/public/demo-aina-sofea` — Rich verified hours chart (`22.5 hrs`), 4.7★ rating, Experience Network, and per-section privacy toggles.
+  2. `/marketplace` — *One Utama Fashion Roadshow Promoter* triggers a live **Calendar Conflict Warning** against tomorrow's confirmed *Mid Valley* shift; *Suria KLCC Brand Ambassador* is conflict-free for live **Apply**.
+  3. `/calendar` — Shows both `Marketplace` and `External Chat` (*TRX Mall*) shifts side-by-side + `.ics` export.
+  4. `/bot` — Pending Manglish Telegram capture (`"esok 2pm-9pm Bukit Bintang confirm ah..."`) ready for **Edit / Confirm / Conflict Alert**.
+  5. `/attendance` — Tomorrow's *Mid Valley Megamall Event Crew* ready for live camera Check-In; `/reviews` has *Pavilion KL* ready for **To review**.
+- **Employer / PIC Flow (`demo-employer@jomparttime.my`):**
+  1. `/employer/jobs/[id]/attendance` — Verify *Pavilion KL Weekend Pop-Up Crew* (`CHECKED_OUT`, `PENDING`).
+  2. `/employer/jobs/[id]` — Review *Marcus Lim* (`PENDING`) on *Mid Valley Megamall Event Crew* with `wa.me` PM + Accept/Reject.
+  3. `/reviews` — Submit mutual review for *Pavilion KL*.
+  4. `/bot` — Edit & publish *IOI City Mall Weekend Booth Crew* (`DRAFT` → `OPEN`).
 
 ---
 

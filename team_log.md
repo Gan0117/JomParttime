@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 11:47 MYT  
-**Current Sprint / Phase:** UI/UX Audit & `DESIGN.md` Alignment (`polish/uiux-design-alignment`)  
+**Last updated:** 2026-12-05 11:58 MYT  
+**Current Sprint / Phase:** Demo-Oriented Accounts & Malaysian Seed Data (`feat/demo-seed-accounts` → `main`)  
 **Build Status:** Passing (`npm test` 81/81, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -128,6 +128,12 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 11:58 MYT — P1 / Antigravity — Comprehensive Demo Accounts & Malaysian Seed Data (`feat/demo-seed-accounts`)
+- **Branch:** `feat/demo-seed-accounts` → `main`
+- **Implemented:** Updated `prisma/seed.ts` (100% idempotent, MYT-relative dates) to preserve legacy accounts and provision `demo-worker@jomparttime.my` (`Aina Sofea binti Ahmad`, `passportToken: "demo-aina-sofea"`), `demo-employer@jomparttime.my` (`Hafiz Rahman` — `KL Experiential Events Sdn Bhd`), and `demo-crew@jomparttime.my` (`Marcus Lim Jun Jie`), along with 3 `VERIFIED` shifts (`22.5 hrs`, `4.7★`), 1 `CHECKED_OUT`/`PENDING` shift (*Pavilion KL*), 1 upcoming `ACCEPTED`/`NOT_STARTED` shift (*Mid Valley* + `Marcus Lim` `PENDING` applicant), 3 `OPEN` marketplace shifts (including overlapping *One Utama*), 2 `JobCapture` records (`CONFIRMED` WhatsApp + `PENDING_CONFIRMATION` Manglish Telegram), and 1 `DRAFT` employer bot job (*IOI City Mall*). Updated `README.md` with demo credentials and live walkthrough.
+- **Files Modified:** `prisma/seed.ts`, `README.md`, `team_log.md`.
+- **Validation:** `npx prisma db seed` x2 (exit 0, idempotent), `npm test` (81/81 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-05 11:47 MYT — Senior UI/UX Designer & Frontend Engineer — UI/UX Audit & `DESIGN.md` Alignment (`polish/uiux-design-alignment`)
 - **Branch:** `polish/uiux-design-alignment` (branched from `main` @ `f02c963`)
