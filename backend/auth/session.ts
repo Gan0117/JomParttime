@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { Prisma, UserRole } from "@prisma/client";
 import { prisma } from "@/backend/db/prisma";
 import { createSupabaseServerClient } from "@/backend/supabase/server";
@@ -22,7 +23,7 @@ export class AuthError extends Error {
   }
 }
 
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+const loadCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user: authUser },
@@ -40,6 +41,10 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
       employerProfile: true,
     },
   });
+});
+
+export async function getCurrentUser(): Promise<CurrentUser | null> {
+  return loadCurrentUser();
 }
 
 export async function requireRole(

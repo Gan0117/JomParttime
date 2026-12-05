@@ -1,8 +1,8 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 11:05 MYT  
-**Current Sprint / Phase:** Documentation Polish (`docs/polish-readme` → `main`)  
-**Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
+**Last updated:** 2026-12-05 11:20 MYT  
+**Current Sprint / Phase:** QA Audit & Refinement Pass (`chore/qa-uiux-security-perf`)  
+**Build Status:** Passing (`npm test` 81/81, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
 | Module | Owner | Branch | Status | Notes |
@@ -128,6 +128,24 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 11:20 MYT — QA Audit & Refinement Pass (`chore/qa-uiux-security-perf`)
+- **Branch:** `chore/qa-uiux-security-perf` (from `main` @ `69a61f6`)
+- **Security Hardening:**
+  - `next.config.ts`: Added `headers()` applying `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, and `Permissions-Policy: camera=(self), geolocation=(self), microphone=()` to `/(.*)` (preserving `camera=(self)` & `geolocation=(self)` for live-camera attendance).
+  - Audited `GET /api/passport/public/[token]` & `app/passport/public/[token]/page.tsx`: confirmed strict public allowlist (zero `email`, `phone`, `heightCm`, `weightKg`, GPS, or attendance photos) and `404 NOT_FOUND` / `notFound()` when private or unknown.
+  - Audited `POST /api/webhooks/telegram` and `app/api/**/*.ts`: confirmed zero stack traces or internal DB errors leaked in JSON responses.
+- **Performance & Perceived Speed:**
+  - `backend/auth/session.ts`: Wrapped internal session lookup in React `cache(...)` (`loadCurrentUser`) so `getCurrentUser()` runs Supabase Auth + Prisma `user.findUnique` at most once per server request across `layout.tsx` and `page.tsx`.
+  - `app/(dashboard)/loading.tsx` & `app/bot/loading.tsx`: Added `DESIGN.md` `Skeleton` cards (`rounded-2xl border border-[#e5e7eb]`) for instant tab-switch feedback.
+  - `app/(dashboard)/error.tsx`: Added `"use client"` error boundary styled per `DESIGN.md` with `"Try Again"` (`reset()`) obsidian pill button and `"Back to Dashboard"` outline pill link.
+  - `backend/services/dashboard.service.ts`: Folded `pendingCount` query into `getWorkerDashboard` `Promise.all(...)` to eliminate sequential DB waterfall.
+- **UI/UX & Accessibility Refinement:**
+  - `app/bot/page.tsx`: Wrapped `BotPage` in `<AppShell>` so `/bot` keeps its exact URL while displaying Desktop `TopNav` (with Notification Bell) and Mobile `MobileTabBar`.
+  - Audited key pages (`/`, `/dashboard`, `/marketplace`, `/calendar`, `/bot`, `/attendance`, `/reviews`, `/passport`, `/passport/public/[token]`, `/profile`, `/employer/jobs`) for `375px` mobile responsiveness, `DESIGN.md` tokens, `tabular-nums`, and `aria-label` / `min-h-[44px]` tap targets.
+- **Files Created:** `app/(dashboard)/loading.tsx`, `app/(dashboard)/error.tsx`, `app/bot/loading.tsx`.
+- **Files Modified:** `next.config.ts`, `backend/auth/session.ts`, `backend/services/dashboard.service.ts`, `app/bot/page.tsx`, `team_log.md`.
+- **Validation:** `npm test` (81/81 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-05 11:05 MYT — P1 / Antigravity — Judge-Ready `README.md` Polish
 - **Branch:** `docs/polish-readme` → `main`

@@ -8,6 +8,7 @@ import {
 import { getWorkerTelegramStatus } from "@/backend/services/telegram.service";
 import { ChatCaptureInput } from "@/frontend/components/bot/ChatCaptureInput";
 import { EmployerBotWorkspace } from "@/frontend/components/bot/EmployerBotWorkspace";
+import { AppShell } from "@/frontend/components/layout/AppShell";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,12 @@ export default async function BotPage() {
     redirect("/login");
   }
 
+  const shellUser = {
+    role: user.role,
+    fullName: user.fullName,
+    companyName: user.employerProfile?.companyName ?? null,
+  };
+
   if (user.role === "EMPLOYER") {
     const [telegram, jobs] = await Promise.all([
       getEmployerTelegramStatus(user.id),
@@ -25,13 +32,13 @@ export default async function BotPage() {
     ]);
 
     return (
-      <main className="min-h-screen bg-white">
+      <AppShell user={shellUser}>
         <EmployerBotWorkspace
           companyName={user.employerProfile?.companyName ?? user.fullName}
           initialTelegram={telegram}
           initialJobs={jobs}
         />
-      </main>
+      </AppShell>
     );
   }
 
@@ -41,11 +48,11 @@ export default async function BotPage() {
   ]);
 
   return (
-    <main className="min-h-screen bg-white">
+    <AppShell user={shellUser}>
       <ChatCaptureInput
         initialCaptures={captures}
         initialTelegramStatus={telegramStatus}
       />
-    </main>
+    </AppShell>
   );
 }

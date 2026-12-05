@@ -56,7 +56,7 @@ export async function getWorkerDashboard(user: CurrentUser, now = new Date()): P
   const timelineStart = startOfMytDay(now);
   const timelineEnd = new Date(timelineStart.getTime() + TIMELINE_DAYS * 24 * HOUR);
 
-  const [calendar, pending, recent, reminderApps, passport, reviewable, mix, pendingInWindow] = await Promise.all([
+  const [calendar, pending, recent, reminderApps, passport, reviewable, mix, pendingInWindow, pendingCount] = await Promise.all([
     getUnifiedWorkerCalendar(user.id, { from: timelineStart }),
     prisma.application.findMany({
       where: { workerId, status: "PENDING", job: { startAt: { gt: now } } },
@@ -92,11 +92,10 @@ export async function getWorkerDashboard(user: CurrentUser, now = new Date()): P
       where: { workerId, status: "PENDING", job: { startAt: { lt: timelineEnd }, endAt: { gt: timelineStart } } },
       include: { job: { select: applicationJobSelect } },
     }),
+    prisma.application.count({
+      where: { workerId, status: "PENDING", job: { startAt: { gt: now } } },
+    }),
   ]);
-
-  const pendingCount = await prisma.application.count({
-    where: { workerId, status: "PENDING", job: { startAt: { gt: now } } },
-  });
 
   const reminders: AttendanceReminderItem[] = [];
   for (const app of reminderApps) {
