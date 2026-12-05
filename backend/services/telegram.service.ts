@@ -21,10 +21,12 @@ import {
   formatEmployerDraftReply,
   formatEmployerRosterReply,
   formatTelegramCaptureReply,
+  formatTelegramMissingInfoReply,
   parseTelegramCommand,
+  validateMinimalTelegramJobInfo,
 } from "@/shared/lib/telegram-utils";
 import {
-  buildMytDateTime,
+  buildMytShiftRange,
   type ExternalJobExtractionResult,
   type ScheduleChangeDetectionResult,
   type ScheduleConflictItem,
@@ -294,10 +296,43 @@ export async function handleTelegramUpdate(
     });
 
     if (employer) {
+      const referenceNowMyt = getMytReferenceTimestamp();
+      let employerExtraction: ExternalJobExtractionResult | null = null;
+      try {
+        employerExtraction = await extractExternalJobWithIlmu({
+          originalText: command.text,
+          referenceNowMyt,
+        });
+      } catch {
+        employerExtraction = null;
+      }
+
+      const empDates = employerExtraction
+        ? expandExtractedJobDates(employerExtraction)
+        : [];
+      const minCheck = validateMinimalTelegramJobInfo(
+        employerExtraction,
+        empDates,
+        command.text
+      );
+      if (!minCheck.valid) {
+        await sendTelegramMessage(
+          chatIdStr,
+          formatTelegramMissingInfoReply(minCheck.missing)
+        );
+        return { handled: true, action: "REJECTED_INCOMPLETE" };
+      }
+
       const drafted = await createEmployerDraftJobsFromText(
         employer.id,
         command.text
       );
+      const contactLine = [
+        employerExtraction?.contactPerson,
+        employerExtraction?.contactInformation,
+      ]
+        .filter((v) => Boolean(v && v.trim()))
+        .join(" · ");
       const replyText = formatEmployerDraftReply({
         jobCount: drafted.jobs.length,
         title: drafted.summary.title,
@@ -308,6 +343,10 @@ export async function handleTelegramUpdate(
         payLabel: drafted.summary.payLabel,
         requiredWorkers: drafted.summary.requiredWorkers,
         defaultedDateTime: drafted.summary.defaultedDateTime,
+        dressCode: employerExtraction?.dressCode ?? null,
+        paymentTerm: employerExtraction?.paymentTerm ?? null,
+        jobScope: employerExtraction?.jobScope ?? null,
+        contact: contactLine || null,
         botPageUrl,
       });
 
@@ -340,83 +379,77 @@ export async function handleTelegramUpdate(
   }
 
   const dates = extraction ? expandExtractedJobDates(extraction) : [];
+  const minCheck = validateMinimalTelegramJobInfo(
+    extraction,
+    dates,
+    command.text
+  );
+  if (!minCheck.valid || !extraction) {
+    await sendTelegramMessage(
+      chatIdStr,
+      formatTelegramMissingInfoReply(minCheck.missing)
+    );
+    return { handled: true, action: "REJECTED_INCOMPLETE" };
+  }
+
   const batchId = dates.length > 1 ? crypto.randomUUID() : undefined;
-  const extractedDataJson = {
-    ...(extraction ?? {}),
-    ...(batchId ? { batchId } : {}),
-  } as unknown as Prisma.InputJsonValue;
 
-  if (dates.length > 0) {
-    for (const dateStr of dates) {
-      let startAt: Date | null = null;
-      let endAt: Date | null = null;
+  for (const dateStr of dates) {
+    let startAt: Date | null = null;
+    let endAt: Date | null = null;
 
-      if (extraction?.startTime && extraction?.endTime) {
-        const candidateStart = buildMytDateTime(dateStr, extraction.startTime);
-        const candidateEnd = buildMytDateTime(dateStr, extraction.endTime);
-        if (
-          !Number.isNaN(candidateStart.getTime()) &&
-          !Number.isNaN(candidateEnd.getTime()) &&
-          candidateEnd > candidateStart
-        ) {
-          startAt = candidateStart;
-          endAt = candidateEnd;
-          try {
-            const dayConflicts = await detectCaptureConflicts(
-              worker.id,
-              startAt,
-              endAt
-            );
-            conflicts.push(...dayConflicts);
-          } catch {
-            // Ignore conflict check errors so capture still succeeds
-          }
+    if (extraction.startTime && extraction.endTime) {
+      const range = buildMytShiftRange(
+        dateStr,
+        extraction.startTime,
+        extraction.endTime
+      );
+      if (
+        !Number.isNaN(range.startAt.getTime()) &&
+        !Number.isNaN(range.endAt.getTime()) &&
+        range.endAt > range.startAt
+      ) {
+        startAt = range.startAt;
+        endAt = range.endAt;
+        try {
+          const dayConflicts = await detectCaptureConflicts(
+            worker.id,
+            startAt,
+            endAt
+          );
+          conflicts.push(...dayConflicts);
+        } catch {
+          // Ignore conflict check errors so capture still succeeds
         }
       }
-
-      await prisma.jobCapture.create({
-        data: {
-          workerId: worker.id,
-          source: "TELEGRAM",
-          originalText: command.text,
-          extractedData: extractedDataJson,
-          // Strict Human-in-the-Loop: never auto-confirm from webhook
-          commitmentStatus: "PENDING_CONFIRMATION",
-          jobTitle: extraction?.jobTitle ?? null,
-          companyName: extraction?.companyName ?? null,
-          venue: extraction?.venue ?? null,
-          startAt,
-          endAt,
-          hourlyRate:
-            extraction?.hourlyRate !== null &&
-            extraction?.hourlyRate !== undefined
-              ? new Prisma.Decimal(extraction.hourlyRate)
-              : null,
-          dressCode: extraction?.dressCode ?? null,
-          reportingInstructions: extraction?.reportingInstructions ?? null,
-        },
-      });
     }
-  } else {
+
+    const perDayExtractedJson = {
+      ...extraction,
+      capturedDate: dateStr,
+      ...(batchId ? { batchId } : {}),
+    } as unknown as Prisma.InputJsonValue;
+
     await prisma.jobCapture.create({
       data: {
         workerId: worker.id,
         source: "TELEGRAM",
         originalText: command.text,
-        extractedData: extractedDataJson,
+        extractedData: perDayExtractedJson,
         // Strict Human-in-the-Loop: never auto-confirm from webhook
         commitmentStatus: "PENDING_CONFIRMATION",
-        jobTitle: extraction?.jobTitle ?? null,
-        companyName: extraction?.companyName ?? null,
-        venue: extraction?.venue ?? null,
-        startAt: null,
-        endAt: null,
+        jobTitle: extraction.jobTitle ?? null,
+        companyName: extraction.companyName ?? null,
+        venue: extraction.venue ?? null,
+        startAt,
+        endAt,
         hourlyRate:
-          extraction?.hourlyRate !== null && extraction?.hourlyRate !== undefined
+          extraction.hourlyRate !== null &&
+          extraction.hourlyRate !== undefined
             ? new Prisma.Decimal(extraction.hourlyRate)
             : null,
-        dressCode: extraction?.dressCode ?? null,
-        reportingInstructions: extraction?.reportingInstructions ?? null,
+        dressCode: extraction.dressCode ?? null,
+        reportingInstructions: extraction.reportingInstructions ?? null,
       },
     });
   }

@@ -1,3 +1,4 @@
+import { hasTimeOverlap } from "@/shared/lib/calendar-math";
 import type { JobCaptureDto } from "@/shared/validations/capture";
 
 export interface CaptureGroupDto {
@@ -9,6 +10,39 @@ export interface CaptureGroupDto {
   dayCount: number;
   dateRangeLabel: string | null;
   timeRangeLabel: string | null;
+}
+
+export interface CaptureGroupConflictNotice {
+  kind: "CONFIRMED_FCFS" | "PENDING_CHOICE";
+  otherTitle: string;
+  message: string;
+}
+
+export function getCapturedDateFromDto(capture: JobCaptureDto): string | null {
+  if (capture.startAt) {
+    return new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Kuala_Lumpur",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(capture.startAt));
+  }
+  const data = capture.extractedData as Record<string, unknown> | undefined;
+  const raw =
+    (typeof data?.capturedDate === "string" && data.capturedDate) ||
+    (typeof data?.jobDate === "string" && data.jobDate) ||
+    null;
+  return raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
+}
+
+function formatCapturedDateWithWeekday(dateStr: string): string {
+  return new Date(`${dateStr}T12:00:00+08:00`).toLocaleDateString("en-MY", {
+    timeZone: "Asia/Kuala_Lumpur",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function getBatchId(capture: JobCaptureDto): string | null {
@@ -139,6 +173,11 @@ export function groupCapturesForDisplay(
       } else {
         dateRangeLabel = `${formatMytShortDate(firstStart)} – ${lastFull}`;
       }
+    } else {
+      const capturedDate = getCapturedDateFromDto(primary);
+      if (capturedDate) {
+        dateRangeLabel = `${formatCapturedDateWithWeekday(capturedDate)} · Time needed`;
+      }
     }
 
     const timeRangeLabel =
@@ -157,4 +196,70 @@ export function groupCapturesForDisplay(
       timeRangeLabel,
     };
   });
+}
+
+function groupsOverlap(a: CaptureGroupDto, b: CaptureGroupDto): boolean {
+  for (const itemA of a.items) {
+    if (!itemA.startAt || !itemA.endAt) continue;
+    const startA = new Date(itemA.startAt);
+    const endA = new Date(itemA.endAt);
+    for (const itemB of b.items) {
+      if (!itemB.startAt || !itemB.endAt) continue;
+      const startB = new Date(itemB.startAt);
+      const endB = new Date(itemB.endAt);
+      if (hasTimeOverlap(startA, endA, startB, endB)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function annotateCaptureGroupConflicts(
+  groups: CaptureGroupDto[]
+): Map<string, CaptureGroupConflictNotice> {
+  const notices = new Map<string, CaptureGroupConflictNotice>();
+
+  for (const group of groups) {
+    const status = group.primary.commitmentStatus;
+    if (status !== "PENDING_CONFIRMATION" && status !== "CONFLICTED") {
+      continue;
+    }
+
+    const confirmedOther = groups.find(
+      (other) =>
+        other.groupKey !== group.groupKey &&
+        other.primary.commitmentStatus === "CONFIRMED" &&
+        groupsOverlap(group, other)
+    );
+
+    if (confirmedOther) {
+      const otherTitle =
+        confirmedOther.primary.jobTitle ?? "Confirmed Shift";
+      notices.set(group.groupKey, {
+        kind: "CONFIRMED_FCFS",
+        otherTitle,
+        message: `Conflicts with confirmed shift "${otherTitle}" (first-come-first-serve).`,
+      });
+      continue;
+    }
+
+    const pendingOther = groups.find(
+      (other) =>
+        other.groupKey !== group.groupKey &&
+        other.primary.commitmentStatus === "PENDING_CONFIRMATION" &&
+        groupsOverlap(group, other)
+    );
+
+    if (pendingOther) {
+      const otherTitle = pendingOther.primary.jobTitle ?? "Pending Shift";
+      notices.set(group.groupKey, {
+        kind: "PENDING_CHOICE",
+        otherTitle,
+        message: `Overlaps with pending shift "${otherTitle}" — neither confirmed yet. Choose which one to confirm first.`,
+      });
+    }
+  }
+
+  return notices;
 }

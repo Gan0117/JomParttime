@@ -28,6 +28,7 @@ import {
 import { ApiClientError, apiClient } from "@/frontend/lib/api-client";
 import { cn } from "@/frontend/lib/utils";
 import {
+  annotateCaptureGroupConflicts,
   groupCapturesForDisplay,
   type CaptureGroupDto,
 } from "@/shared/lib/capture-grouping";
@@ -117,6 +118,11 @@ export function ChatCaptureInput({
     [captures]
   );
 
+  const conflictNotices = useMemo(
+    () => annotateCaptureGroupConflicts(groupedCaptures),
+    [groupedCaptures]
+  );
+
   async function handleExtract() {
     setErrorMessage(null);
     setBannerMessage(null);
@@ -196,6 +202,11 @@ export function ChatCaptureInput({
 
       mergeUpdatedCaptures(result.captures);
 
+      // Refresh full capture list so any overlapping PENDING_CONFIRMATION shifts flagged CONFLICTED update immediately
+      apiClient<{ captures: JobCaptureDto[] }>("/api/captures")
+        .then((fresh) => setCaptures(fresh.captures))
+        .catch(() => {});
+
       if (result.conflicts.length > 0) {
         const msg = `Confirmed ${result.captures.length} shift(s) with overlap warning (${result.conflicts[0].title}).`;
         setBannerMessage(msg);
@@ -229,6 +240,11 @@ export function ChatCaptureInput({
         }
       );
       mergeUpdatedCaptures(result.captures);
+
+      // Refresh full capture list so any overlapping PENDING_CONFIRMATION shifts flagged CONFLICTED update immediately
+      apiClient<{ captures: JobCaptureDto[] }>("/api/captures")
+        .then((fresh) => setCaptures(fresh.captures))
+        .catch(() => {});
       toast.success("Shift capture cancelled.");
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -481,7 +497,22 @@ export function ChatCaptureInput({
                 const extracted = cap.extractedData as {
                   totalPayment?: number | null;
                   payUnit?: PayUnitValue | null;
+                  neededPax?: number | null;
+                  paymentTerm?: string | null;
+                  jobScope?: string | null;
+                  contactPerson?: string | null;
+                  contactInformation?: string | null;
                 };
+                const conflictNotice = conflictNotices.get(group.groupKey);
+                const extraParts = [
+                  cap.dressCode ? `Dress: ${cap.dressCode}` : null,
+                  extracted?.neededPax ? `Pax: ${extracted.neededPax}` : null,
+                  extracted?.paymentTerm ? `Payment: ${extracted.paymentTerm}` : null,
+                  extracted?.jobScope ? `Scope: ${extracted.jobScope}` : null,
+                  extracted?.contactPerson || extracted?.contactInformation
+                    ? `Contact: ${[extracted.contactPerson, extracted.contactInformation].filter(Boolean).join(" · ")}`
+                    : null,
+                ].filter(Boolean);
                 const payDisplay = resolvePayDisplay({
                   hourlyRate: cap.hourlyRate,
                   totalPayment: extracted?.totalPayment ?? null,
@@ -525,11 +556,34 @@ export function ChatCaptureInput({
                           )}
                         </p>
 
-                        {(group.dateRangeLabel || group.timeRangeLabel) && (
+                        {(group.dateRangeLabel || group.timeRangeLabel) ? (
                           <p className="font-mono text-xs text-[#6b7280] tabular-nums">
                             {[group.dateRangeLabel, group.timeRangeLabel]
                               .filter(Boolean)
                               .join(" · ")}
+                          </p>
+                        ) : (
+                          <p className="font-mono text-xs text-[#b45309]">
+                            Date missing · Edit to add date &amp; time
+                          </p>
+                        )}
+
+                        {extraParts.length > 0 && (
+                          <p className="text-xs text-[#4b5563]">
+                            {extraParts.join(" · ")}
+                          </p>
+                        )}
+
+                        {conflictNotice && (
+                          <p
+                            className={cn(
+                              "mt-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium",
+                              conflictNotice.kind === "CONFIRMED_FCFS"
+                                ? "border-[#fecaca] bg-[#fee2e2] text-[#b91c1c]"
+                                : "border-[#fde68a] bg-[#fef3c7] text-[#b45309]"
+                            )}
+                          >
+                            {conflictNotice.message}
                           </p>
                         )}
                       </div>

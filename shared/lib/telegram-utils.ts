@@ -1,5 +1,5 @@
 import { expandExtractedJobDates } from "@/shared/lib/capture-dates";
-import { resolvePayDisplay } from "@/shared/lib/pay-utils";
+import { detectPayUnitFromText, resolvePayDisplay } from "@/shared/lib/pay-utils";
 import type {
   ExternalJobExtractionResult,
   ScheduleChangeDetectionResult,
@@ -67,6 +67,100 @@ export function parseRequiredWorkersFromText(text?: string | null): number {
   return Math.min(num, 500);
 }
 
+const HHMM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export function validateMinimalTelegramJobInfo(
+  extraction: ExternalJobExtractionResult | null,
+  dates: string[],
+  originalText?: string | null
+): { valid: boolean; missing: string[] } {
+  if (!extraction) {
+    return {
+      valid: false,
+      missing: [
+        "Working Date",
+        "Working Time (start to end)",
+        "Location",
+        "Wages / Salary + Pay Unit (per hour / per day / total)",
+      ],
+    };
+  }
+
+  const missing: string[] = [];
+
+  if (dates.length === 0) {
+    missing.push("Working Date");
+  }
+
+  const hasValidTime =
+    Boolean(extraction.startTime && HHMM_REGEX.test(extraction.startTime)) &&
+    Boolean(extraction.endTime && HHMM_REGEX.test(extraction.endTime)) &&
+    extraction.startTime !== extraction.endTime;
+  if (!hasValidTime) {
+    missing.push("Working Time (start to end)");
+  }
+
+  const hasLocation = Boolean(
+    extraction.venue?.trim() || extraction.address?.trim()
+  );
+  if (!hasLocation) {
+    missing.push("Location");
+  }
+
+  const hasAmount =
+    (extraction.hourlyRate !== null && extraction.hourlyRate !== undefined) ||
+    (extraction.totalPayment !== null && extraction.totalPayment !== undefined);
+  const confirmedUnit =
+    detectPayUnitFromText(originalText) ?? extraction.payUnit ?? null;
+
+  if (!hasAmount) {
+    missing.push("Wages / Salary + Pay Unit (per hour / per day / total)");
+  } else if (!confirmedUnit) {
+    missing.push("Wages unit (specify per hour / per day / total)");
+  }
+
+  return {
+    valid: missing.length === 0,
+    missing,
+  };
+}
+
+export function formatTelegramMissingInfoReply(missing: string[]): string {
+  const bullets = missing.map((item) => `• ${item}`).join("\n");
+  return [
+    "⚠️ Not saved yet — please include all 4 required job details:",
+    bullets,
+    "Example:\n12-13 Dec 10am-8pm @Mid Valley RM150/day",
+  ].join("\n\n");
+}
+
+function appendExtraJobDetails(
+  lines: string[],
+  extras: {
+    dressCode?: string | null;
+    neededPax?: number | null;
+    paymentTerm?: string | null;
+    jobScope?: string | null;
+    contact?: string | null;
+  }
+) {
+  if (extras.dressCode?.trim()) {
+    lines.push(`• Dress Code: ${extras.dressCode.trim()}`);
+  }
+  if (extras.neededPax && extras.neededPax > 0) {
+    lines.push(`• Needed Pax: ${extras.neededPax} pax`);
+  }
+  if (extras.paymentTerm?.trim()) {
+    lines.push(`• Payment Term: ${extras.paymentTerm.trim()}`);
+  }
+  if (extras.jobScope?.trim()) {
+    lines.push(`• Job Scope: ${extras.jobScope.trim()}`);
+  }
+  if (extras.contact?.trim()) {
+    lines.push(`• Contact: ${extras.contact.trim()}`);
+  }
+}
+
 export function formatTelegramCaptureReply({
   extraction,
   dates: explicitDates,
@@ -129,6 +223,17 @@ export function formatTelegramCaptureReply({
         `• Pay: ${payLine}`,
       ];
 
+  const contactLine = [extraction.contactPerson, extraction.contactInformation]
+    .filter((v) => Boolean(v && v.trim()))
+    .join(" · ");
+  appendExtraJobDetails(lines, {
+    dressCode: extraction.dressCode,
+    neededPax: extraction.neededPax,
+    paymentTerm: extraction.paymentTerm,
+    jobScope: extraction.jobScope,
+    contact: contactLine || null,
+  });
+
   if (conflicts.length > 0) {
     if (isMultiDay) {
       const conflictDays = conflicts
@@ -172,6 +277,10 @@ export function formatEmployerDraftReply({
   payLabel,
   requiredWorkers,
   defaultedDateTime,
+  dressCode,
+  paymentTerm,
+  jobScope,
+  contact,
   botPageUrl,
 }: {
   jobCount: number;
@@ -183,6 +292,10 @@ export function formatEmployerDraftReply({
   payLabel: string | null;
   requiredWorkers: number;
   defaultedDateTime: boolean;
+  dressCode?: string | null;
+  paymentTerm?: string | null;
+  jobScope?: string | null;
+  contact?: string | null;
   botPageUrl: string;
 }): string {
   const dateLine =
@@ -200,6 +313,13 @@ export function formatEmployerDraftReply({
     `• Crew Needed: ${requiredWorkers} pax`,
     `• Status: DRAFT (not published to marketplace yet)`,
   ];
+
+  appendExtraJobDetails(lines, {
+    dressCode,
+    paymentTerm,
+    jobScope,
+    contact,
+  });
 
   if (defaultedDateTime) {
     lines.push("⚠️ Date/time defaulted — please edit before publishing.");
