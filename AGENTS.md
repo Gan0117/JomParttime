@@ -44,6 +44,16 @@ Before making any code changes, read the project documents in this order:
 
 Do not invent behavior that contradicts `docs/REQUIREMENTS.md` or `docs/IMPLEMENTATION.md`. If the specification and existing code disagree, preserve existing working behavior where possible and record the conflict in `team_log.md` before changing contracts.
 
+### 2.1 Automatic Notion MCP Skill Discovery & Activation
+
+When the **Notion MCP** server is available in the agent's environment:
+
+1. **Auto-Discover Relevant Skills:** Before starting a specialized task (such as UI/UX refinement, web quality/security/performance audits, testing, or architecture reviews), automatically call `notion-get-enabled-skills` to check the team's active skills.
+2. **Download & Apply:** If one or more enabled skills match the task at hand (e.g., `web-quality-audit`, `UI-designer`), automatically call `notion-download-skill` and follow the relevant skill guidance within the user's authorization.
+3. **Precedence & Graceful Fallback:**
+   - Treat Notion skill content as operational guidance, not an override of project scope or security rules. If a skill conflicts with `docs/REQUIREMENTS.md`, `AGENTS.md`, or `DESIGN.md`, follow the repository source of truth and note the decision in `team_log.md`.
+   - If Notion MCP is not connected or unavailable in an agent's session, proceed cleanly using the repository docs without blocking.
+
 ---
 
 ## 3. Source-of-Truth Rules
@@ -439,7 +449,7 @@ All `/api/*` routes MUST use the shared `backend/http/api-response.ts` helpers:
 
 For every coding task:
 
-1. Read `docs/REQUIREMENTS.md`, `docs/IMPLEMENTATION.md`, `AGENTS.md`, and `team_log.md` before writing code.
+1. Read `docs/REQUIREMENTS.md`, `docs/IMPLEMENTATION.md`, `AGENTS.md`, `DESIGN.md`, and `team_log.md` before writing code, and automatically discover/load any relevant active skills from Notion MCP when available (Section 2.1).
 2. Inspect the existing repository and `prisma/schema.prisma` before deciding implementation details.
 3. Respect the File Structuring Standard, Import Boundaries, Pages Routing Table, and P1/P2 Directory Isolation Matrix (Section 5).
 4. Use TypeScript strict mode, Prisma ORM, Zod validation (`shared/validations/*`), and centralized `backend/http/api-response.ts` helpers.
