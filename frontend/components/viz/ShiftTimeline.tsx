@@ -190,12 +190,12 @@ export function ShiftTimeline({
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1">
             {shown.href ? (
-              <Link href={shown.href} className="inline-flex min-h-[36px] shrink-0 items-center rounded-full border border-[#e5e7eb] px-3 text-sm font-semibold text-[#1d4ed8] hover:border-[#1d4ed8]">
+              <Link href={shown.href} className="inline-flex min-h-[44px] shrink-0 items-center rounded-full border border-[#e5e7eb] px-4 text-sm font-semibold text-[#1d4ed8] hover:border-[#1d4ed8]">
                 Open
               </Link>
             ) : null}
             {selected?.id === shown.id ? (
-              <button type="button" onClick={() => setSelected(null)} aria-label="Unpin shift details" className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-[#f3f4f6]">
+              <button type="button" onClick={() => setSelected(null)} aria-label="Unpin shift details" className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-[#f3f4f6]">
                 <X className="h-4 w-4 text-[#6b7280]" />
               </button>
             ) : null}

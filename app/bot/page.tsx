@@ -33,11 +33,13 @@ export default async function BotPage() {
 
     return (
       <AppShell user={shellUser}>
-        <EmployerBotWorkspace
-          companyName={user.employerProfile?.companyName ?? user.fullName}
-          initialTelegram={telegram}
-          initialJobs={jobs}
-        />
+        <main className="bg-white">
+          <EmployerBotWorkspace
+            companyName={user.employerProfile?.companyName ?? user.fullName}
+            initialTelegram={telegram}
+            initialJobs={jobs}
+          />
+        </main>
       </AppShell>
     );
   }
@@ -49,10 +51,12 @@ export default async function BotPage() {
 
   return (
     <AppShell user={shellUser}>
-      <ChatCaptureInput
-        initialCaptures={captures}
-        initialTelegramStatus={telegramStatus}
-      />
+      <main className="bg-white">
+        <ChatCaptureInput
+          initialCaptures={captures}
+          initialTelegramStatus={telegramStatus}
+        />
+      </main>
     </AppShell>
   );
 }

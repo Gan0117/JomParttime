@@ -231,7 +231,7 @@ export function ExperienceNetwork({ name, shifts }: { name: string; shifts: Netw
                 <p className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#9ca3af]">{KIND_LABEL[selected.kind]}</p>
                 <h3 className="font-heading text-base font-bold leading-snug text-[#09090b]">{selected.label}</h3>
               </div>
-              <button type="button" onClick={() => setSelectedId(null)} aria-label="Close details" className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-[#f3f4f6]">
+              <button type="button" onClick={() => setSelectedId(null)} aria-label="Close details" className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-[#f3f4f6]">
                 <X className="h-4 w-4 text-[#6b7280]" />
               </button>
             </div>
