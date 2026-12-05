@@ -1,14 +1,19 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
-import { AuthError, type CurrentUser } from "@/backend/auth/session";
+import { AuthError, isModerator, type CurrentUser } from "@/backend/auth/session";
 import { prisma } from "@/backend/db/prisma";
 import {
   averageRating,
+  canReportReview,
   directionForRole,
   isReviewUnlocked,
+  resolveModerationOutcome,
   type ReviewDirectionValue,
 } from "@/shared/lib/review-rules";
 import type {
+  ModerateReviewInput,
+  ModerationReviewItemDto,
+  ReportReviewInput,
   ReviewBlockReason,
   ReviewDto,
   ReviewEligibilityDto,
@@ -46,6 +51,9 @@ export function toReviewDto(review: ReviewWithContext): ReviewDto {
       review.direction === "EMPLOYER_TO_WORKER"
         ? review.application.job.employer.companyName
         : firstName(review.worker.user.fullName),
+    moderationStatus: review.moderationStatus,
+    reportedAt: review.reportedAt ? review.reportedAt.toISOString() : null,
+    reportReason: review.reportReason ?? null,
   };
 }
 
@@ -229,5 +237,115 @@ export async function getReviewInbox(user: CurrentUser): Promise<ReviewInboxDto>
       received: received.length,
       averageReceived: averageRating(received.map((review) => review.rating)),
     },
+    isModerator: isModerator(user),
   };
+}
+
+function toModerationItemDto(review: ReviewWithContext): ModerationReviewItemDto {
+  const companyName = review.application.job.employer.companyName;
+  const workerName = review.worker.user.fullName;
+  const isEmployerToWorker = review.direction === "EMPLOYER_TO_WORKER";
+
+  return {
+    id: review.id,
+    direction: review.direction,
+    rating: review.rating,
+    tags: review.tags,
+    comment: review.comment,
+    jobTitle: review.application.job.title,
+    shiftDate: review.application.job.startAt.toISOString(),
+    authorName: isEmployerToWorker ? companyName : workerName,
+    targetName: isEmployerToWorker ? workerName : companyName,
+    reportedAt: (review.reportedAt ?? review.createdAt).toISOString(),
+    reportReason: review.reportReason ?? "",
+    moderationStatus: review.moderationStatus,
+  };
+}
+
+/** FR-07.10: Subject (recipient) reports a published review; never auto-hides or penalizes. */
+export async function reportReview(
+  user: CurrentUser,
+  reviewId: string,
+  input: ReportReviewInput
+): Promise<ReviewDto> {
+  const existing = await prisma.review.findUnique({
+    where: { id: reviewId },
+    include: reviewInclude,
+  });
+
+  if (!existing) {
+    throw new AuthError("NOT_FOUND", "Review not found.", 404);
+  }
+
+  const allowed = canReportReview({
+    direction: existing.direction,
+    callerWorkerId: user.workerProfile?.id,
+    callerEmployerId: user.employerProfile?.id,
+    reviewWorkerId: existing.workerId,
+    reviewEmployerId: existing.employerId,
+    isPublished: existing.isPublished,
+  });
+
+  if (!allowed) {
+    throw new AuthError("FORBIDDEN", "Only the recipient of a published review may report it.", 403);
+  }
+
+  if (existing.moderationStatus === "PENDING") {
+    throw new AuthError("ALREADY_REPORTED", "This review has already been reported for moderation.", 409);
+  }
+
+  const updated = await prisma.review.update({
+    where: { id: existing.id },
+    data: {
+      moderationStatus: "PENDING",
+      reportedAt: new Date(),
+      reportedByUserId: user.id,
+      reportReason: input.reason,
+    },
+    include: reviewInclude,
+  });
+
+  return toReviewDto(updated);
+}
+
+/** FR-07.11: Moderator queue of pending reported reviews (newest reported first). */
+export async function listPendingModerationReviews(): Promise<ModerationReviewItemDto[]> {
+  const reviews = await prisma.review.findMany({
+    where: { moderationStatus: "PENDING" },
+    include: reviewInclude,
+    orderBy: [{ reportedAt: "desc" }, { createdAt: "desc" }],
+    take: 100,
+  });
+  return reviews.map(toModerationItemDto);
+}
+
+/** FR-07.11: Moderator decision — UPHELD keeps public; REMOVED unpublishes without account penalties. */
+export async function moderateReview(
+  moderator: CurrentUser,
+  reviewId: string,
+  input: ModerateReviewInput
+): Promise<ModerationReviewItemDto> {
+  const existing = await prisma.review.findUnique({
+    where: { id: reviewId },
+    include: reviewInclude,
+  });
+
+  if (!existing) {
+    throw new AuthError("NOT_FOUND", "Review not found.", 404);
+  }
+
+  const outcome = resolveModerationOutcome(input.decision);
+  const updated = await prisma.review.update({
+    where: { id: existing.id },
+    data: {
+      moderationStatus: outcome.moderationStatus,
+      isPublished: outcome.isPublished,
+      moderatedAt: new Date(),
+      moderatedByUserId: moderator.id,
+      moderationNote: input.note?.trim() ? input.note.trim() : null,
+    },
+    include: reviewInclude,
+  });
+
+  return toModerationItemDto(updated);
 }

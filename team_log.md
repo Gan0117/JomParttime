@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 10:57 MYT  
-**Current Sprint / Phase:** P2 `FR-08.8` Public Passport Section Visibility (`feat/p2-passport-section-visibility` → `main`)  
+**Last updated:** 2026-12-05 11:01 MYT  
+**Current Sprint / Phase:** P2 `FR-07.10` & `FR-07.11` Review Reporting & Moderation (`feat/p2-review-moderation` → `main`)  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -44,6 +44,11 @@
 - **Supabase Dashboard:** Ensure email confirmation is disabled for MVP and private Storage buckets `comcards` and `attendance` are created.
 
 ## 5. API, Schema & Environment Changes
+- **Review Reporting & Moderation (`FR-07.10`, `FR-07.11`, P2):**
+  - `shared/validations/review.ts`: Added `reportReviewSchema`, `moderateReviewSchema`, `ModerationReviewItemDto`; added `moderationStatus`, `reportedAt`, `reportReason` on `ReviewDto` and `isModerator` on `ReviewInboxDto`.
+  - `shared/lib/review-rules.ts`: Added `canReportReview` (recipient-only check) and `resolveModerationOutcome` (`REMOVED` → `isPublished: false`).
+  - `POST /api/reviews/[id]/report`: Subject/recipient reports a published review (`moderationStatus = "PENDING"`, keeps `isPublished = true`, `409 ALREADY_REPORTED` on duplicate).
+  - `GET /api/reviews/moderation` & `PATCH /api/reviews/[id]/moderate`: `requireModerator()`-protected queue and `UPHELD`/`REMOVED` moderation actions (zero automated account penalties).
 - **Public Passport Section Visibility (`FR-08.8`, P2):**
   - `shared/validations/passport.ts`: Extended `updatePassportSettingsSchema` for partial updates (`isPassportPublic?`, `showSkills?`, `showReviews?`, `showHistory?` with at-least-one refinement); added `visibility: PassportVisibilitySettings` to `PublicPassportDto` / `MyPassportDto`.
   - `shared/lib/passport-rules.ts`: Added `redactPassportSections(passport, visibility)` pure server-side redaction helper.
@@ -123,6 +128,14 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 11:01 MYT — P2 / Antigravity — `FR-07.10` & `FR-07.11` Review Reporting & Moderation
+- **Branch:** `feat/p2-review-moderation` → `main`
+- **Implemented:** Added `reportReviewSchema`, `moderateReviewSchema`, `ModerationReviewItemDto`, and `isModerator` in `shared/validations/review.ts`; added `canReportReview` & `resolveModerationOutcome` in `shared/lib/review-rules.ts`; implemented `reportReview`, `listPendingModerationReviews`, `moderateReview` in `backend/services/review.service.ts`; added `POST /api/reviews/[id]/report`, `GET /api/reviews/moderation`, and `PATCH /api/reviews/[id]/moderate`; built `ReportReviewDialog.tsx`, `ModerationQueuePanel.tsx`, `ReviewCard.tsx` `actionSlot`, and `"Moderation"` tab in `ReviewsWorkspace.tsx`; added unit tests in `tests/review.test.ts`.
+- **Files Created:** `app/api/reviews/[id]/report/route.ts`, `app/api/reviews/moderation/route.ts`, `app/api/reviews/[id]/moderate/route.ts`, `frontend/components/reviews/ReportReviewDialog.tsx`, `frontend/components/reviews/ModerationQueuePanel.tsx`, `tests/review.test.ts`.
+- **Files Modified:** `shared/validations/review.ts`, `shared/lib/review-rules.ts`, `backend/services/review.service.ts`, `frontend/components/reviews/ReviewCard.tsx`, `frontend/components/reviews/ReviewsWorkspace.tsx`, `team_log.md`.
+- **API / Schema / Env Changes:** Added `/api/reviews/[id]/report`, `/api/reviews/moderation`, `/api/reviews/[id]/moderate`, and `isModerator` on `GET /api/reviews`.
+- **Validation:** `npm test` (81/81 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-05 10:57 MYT — P2 / Antigravity — `FR-08.8` Public Passport Section Visibility Controls
 - **Branch:** `feat/p2-passport-section-visibility` → `main`

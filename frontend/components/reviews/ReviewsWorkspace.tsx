@@ -1,7 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Lock, MessageSquareText, Star } from "lucide-react";
+import { Flag, Lock, MessageSquareText, Star } from "lucide-react";
+import { ModerationQueuePanel } from "@/frontend/components/reviews/ModerationQueuePanel";
+import { ReportReviewDialog } from "@/frontend/components/reviews/ReportReviewDialog";
 import { ReviewCard } from "@/frontend/components/reviews/ReviewCard";
 import { ReviewModal } from "@/frontend/components/reviews/ReviewModal";
 import { StatusPill } from "@/frontend/components/marketplace/StatusPill";
@@ -10,9 +13,9 @@ import { RingGauge } from "@/frontend/components/viz/RingGauge";
 import { countEndorsements } from "@/shared/lib/review-rules";
 import { ratingDistribution } from "@/shared/lib/viz-math";
 import { formatMytDate, formatMytTimeRange } from "@/frontend/components/marketplace/format";
-import type { ReviewInboxDto, ReviewTaskDto } from "@/shared/validations/review";
+import type { ReviewDto, ReviewInboxDto, ReviewTaskDto } from "@/shared/validations/review";
 
-type Tab = "todo" | "given" | "received";
+type Tab = "todo" | "given" | "received" | "moderation";
 
 export function ReviewsWorkspace({
   inbox,
@@ -23,19 +26,23 @@ export function ReviewsWorkspace({
   role: "WORKER" | "EMPLOYER";
   initialAttendanceId?: string;
 }) {
+  const router = useRouter();
   const initialTask = initialAttendanceId
     ? inbox.tasks.find((task) => task.attendanceId === initialAttendanceId && task.eligible) ?? null
     : null;
   const [tab, setTab] = useState<Tab>("todo");
   const [active, setActive] = useState<ReviewTaskDto | null>(initialTask);
+  const [receivedList, setReceivedList] = useState<ReviewDto[]>(inbox.received);
+  const [reportingReview, setReportingReview] = useState<ReviewDto | null>(null);
 
   const todo = inbox.tasks.filter((task) => !task.myReview);
-  const topTags = countEndorsements(inbox.received.map((r) => r.tags)).slice(0, 4);
+  const topTags = countEndorsements(receivedList.map((r) => r.tags)).slice(0, 4);
   const given = inbox.tasks.filter((task) => task.myReview);
-  const tabs: { key: Tab; label: string; count: number }[] = [
+  const tabs: { key: Tab; label: string; count?: number }[] = [
     { key: "todo", label: "To review", count: inbox.summary.toReview },
     { key: "given", label: "Given", count: inbox.summary.given },
-    { key: "received", label: "Received", count: inbox.summary.received },
+    { key: "received", label: "Received", count: receivedList.length },
+    ...(inbox.isModerator ? [{ key: "moderation" as const, label: "Moderation" }] : []),
   ];
 
   return (
@@ -91,7 +98,9 @@ export function ReviewsWorkspace({
             }`}
           >
             {item.label}
-            <span className={`tabular-nums ${tab === item.key ? "text-white/70" : "text-[#9ca3af]"}`}>{item.count}</span>
+            {typeof item.count === "number" ? (
+              <span className={`tabular-nums ${tab === item.key ? "text-white/70" : "text-[#9ca3af]"}`}>{item.count}</span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -150,19 +159,52 @@ export function ReviewsWorkspace({
         ) : null}
 
         {tab === "received" ? (
-          inbox.received.length ? (
+          receivedList.length ? (
             <div className="space-y-3">
-              {inbox.received.map((review) => (
-                <ReviewCard key={review.id} review={review} />
+              {receivedList.map((review) => (
+                <ReviewCard
+                  key={review.id}
+                  review={review}
+                  actionSlot={
+                    review.moderationStatus === "PENDING" ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#fef3c7] px-2.5 py-1 text-[11px] font-semibold text-[#b45309]">
+                        <Flag className="h-3 w-3" />
+                        Reported
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setReportingReview(review)}
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-[#6b7280] hover:bg-[#f3f4f6] hover:text-[#111827]"
+                      >
+                        <Flag className="h-3 w-3" />
+                        Report
+                      </button>
+                    )
+                  }
+                />
               ))}
             </div>
           ) : (
             <EmptyState text="No reviews received yet." />
           )
         ) : null}
+
+        {tab === "moderation" && inbox.isModerator ? (
+          <ModerationQueuePanel onResolved={() => router.refresh()} />
+        ) : null}
       </div>
 
       <ReviewModal task={active} open={active !== null} onOpenChange={(open) => !open && setActive(null)} />
+      <ReportReviewDialog
+        review={reportingReview}
+        open={reportingReview !== null}
+        onOpenChange={(open) => !open && setReportingReview(null)}
+        onReported={(updated) => {
+          setReceivedList((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

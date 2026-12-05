@@ -8,6 +8,33 @@ import {
 } from "@/shared/constants";
 
 export type ReviewDirectionValue = "WORKER_TO_EMPLOYER" | "EMPLOYER_TO_WORKER";
+export type ReviewModerationStatusValue = "NONE" | "PENDING" | "UPHELD" | "REMOVED";
+
+/** FR-07.10: Only the recipient/subject of a published review may report it. */
+export function canReportReview(params: {
+  direction: ReviewDirectionValue;
+  callerWorkerId?: string | null;
+  callerEmployerId?: string | null;
+  reviewWorkerId: string;
+  reviewEmployerId: string;
+  isPublished: boolean;
+}): boolean {
+  if (!params.isPublished) return false;
+  if (params.direction === "EMPLOYER_TO_WORKER") {
+    return Boolean(params.callerWorkerId && params.callerWorkerId === params.reviewWorkerId);
+  }
+  return Boolean(params.callerEmployerId && params.callerEmployerId === params.reviewEmployerId);
+}
+
+/** FR-07.11: Removed reviews are unpublished from Public Work Passport & averages; upheld stays public. */
+export function resolveModerationOutcome(decision: "UPHELD" | "REMOVED"): {
+  moderationStatus: "UPHELD" | "REMOVED";
+  isPublished: boolean;
+} {
+  return decision === "REMOVED"
+    ? { moderationStatus: "REMOVED", isPublished: false }
+    : { moderationStatus: "UPHELD", isPublished: true };
+}
 
 /** AGENTS.md §9.1 / FR-07.1: reviews unlock once the shift is CHECKED_OUT or VERIFIED. */
 export const REVIEW_UNLOCKED_STATUSES = ["CHECKED_OUT", "VERIFIED"] as const;
