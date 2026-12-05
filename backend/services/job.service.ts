@@ -290,24 +290,35 @@ export async function listWorkerApplications(user: CurrentUser): Promise<WorkerA
 // ---------- employer job management ----------
 
 function toEmployerJob(
-  job: JobWithSummary & { applications: { status: string }[] }
+  job: JobWithSummary & {
+    applications: { status: string; attendance: { status: string; verificationStatus: string } | null }[];
+  }
 ): EmployerJobDto {
   const counts = { pending: 0, accepted: 0, rejected: 0, withdrawn: 0 };
+  const attendance = { notStarted: 0, checkedIn: 0, awaitingVerification: 0, verified: 0, flagged: 0 };
   for (const app of job.applications) {
     const key = app.status.toLowerCase() as keyof typeof counts;
     if (key in counts) counts[key] += 1;
+    if (app.status !== "ACCEPTED") continue;
+    const record = app.attendance;
+    if (record?.verificationStatus === "VERIFIED") attendance.verified += 1;
+    else if (record?.verificationStatus === "FLAGGED") attendance.flagged += 1;
+    else if (record?.status === "CHECKED_OUT") attendance.awaitingVerification += 1;
+    else if (record?.status === "CHECKED_IN") attendance.checkedIn += 1;
+    else attendance.notStarted += 1;
   }
   return {
     ...toJobSummary(job),
     description: job.description,
     instructions: job.instructions,
     counts,
+    attendance,
   };
 }
 
 const employerJobInclude = {
   ...summaryInclude,
-  applications: { select: { status: true } },
+  applications: { select: { status: true, attendance: { select: { status: true, verificationStatus: true } } } },
 } satisfies Prisma.JobInclude;
 
 export async function listEmployerJobs(user: CurrentUser): Promise<EmployerJobDto[]> {

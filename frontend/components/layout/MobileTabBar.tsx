@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/frontend/lib/utils";
 import {
   getTabItems,
@@ -15,6 +15,7 @@ import {
  */
 export function MobileTabBar({ role }: { role: ShellRole }) {
   const pathname = usePathname();
+  const view = useSearchParams().get("view");
   const tabs = getTabItems(role);
 
   return (
@@ -24,7 +25,7 @@ export function MobileTabBar({ role }: { role: ShellRole }) {
     >
       <ul className="grid h-16" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
         {tabs.map((tab) => {
-          const active = isNavItemActive(pathname, tab.href);
+          const active = isNavItemActive(pathname, tab.href, view);
           const Icon = tab.icon;
           return (
             <li key={tab.href}>

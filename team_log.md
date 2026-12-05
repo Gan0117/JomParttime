@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
 **Last updated:** 2026-12-05 MYT  
-**Current Sprint / Phase:** P2 Visual UI pass (`feature/p2-visual-ui`, stacked on `feature/p2-passport` → `feature/p2-reviews` → `feature/p2-marketplace` → `feature/p2-layout`, awaiting merge). All P2 tasks code-complete.  
+**Current Sprint / Phase:** P2 notifications + employer nav (`feature/p2-notifications`, branched from `main` @ `e62c74f`). All P2 P0 requirements code-complete.  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -17,6 +17,7 @@
 | P2-T2: Job Marketplace & Applicants | P2 | `feature/p2-marketplace` | Completed (awaiting merge; merge `feature/p2-layout` first) | Employer profile, job CRUD, marketplace + filters, apply with conflict check, applicant review (Accept/Reject, wa.me, ComCard, Passport), worker applications tracker; 16 unit tests |
 | P2-T3: Bidirectional Reviews | P2 | `feature/p2-reviews` | Completed (awaiting merge; merge `feature/p2-marketplace` first) | `review.service.ts`, `/api/reviews*`, `/reviews` (To review / Given / Received + modal), review links on applicant and application cards; 10 unit tests |
 | P2 Visual UI (data visualisation pass) | P2 | `feature/p2-visual-ui` | Completed (awaiting merge; contains all P2 branches) | `frontend/components/viz/*` (ring gauge, h-bar list, segment bar, lifecycle stepper, column chart, 14-day shift timeline, experience network) wired into dashboards, passport, applications, job cards, reviews; 7 unit tests |
+| P2 Notifications & Employer Nav | P2 | `feature/p2-notifications` | Completed (awaiting merge) | Derived in-app notification bell (FR-10.1–10.4, FR-03.9), `GET /api/notifications`; employer nav gains Applications + Attendance as `/employer/jobs?view=…`; TC-40 verified |
 | P2-T4: Public Work Passport & Dashboards | P2 | `feature/p2-passport` | Completed (awaiting merge; merge `feature/p2-reviews` first) | `passport.service.ts`, `/api/passport/{me,settings,public/[token]}`, `/passport` (visibility + copy link + completion), public `/passport/public/[token]`, role dashboards on `/dashboard`; 6 unit tests |
 
 ## 2. Implemented Features
@@ -43,6 +44,11 @@
 - **Supabase Dashboard:** Ensure email confirmation is disabled for MVP and private Storage buckets `comcards` and `attendance` are created.
 
 ## 5. API, Schema & Environment Changes
+- **Notifications & employer nav (P2, `feature/p2-notifications`):**
+  - **New route (P2-authored):** `GET /api/notifications` (any signed-in role) → `{ generatedAt, items: NotificationItem[] }`, newest first, max 30, last 30 days. Derived on read; **no schema change, no new table, no new env var**.
+  - **New shared file (P2-authored, in P1-owned `shared/`):** `shared/validations/notification.ts` (`NotificationItem`, `NotificationFeedDto`, kinds/tones). P1 please acknowledge.
+  - **Shared DTO change (P1-owned file):** `EmployerJobDto.attendance` `{ notStarted, checkedIn, awaitingVerification, verified, flagged }` added in `shared/validations/job.ts`; filled by `listEmployerJobs` / `getEmployerJob` / create / update.
+  - `/employer/jobs` accepts `?view=applications|attendance` (same route, no new page).
 - **Visual UI DTO additions (P2, `feature/p2-visual-ui`):**
   - `PublicPassportDto` (and `GET /api/passport/public/:token`, `/api/passport/me`) gained `monthlyHours` (6 MYT months of verified hours), `ratingDistribution` (5→1 stars) and `networkShifts` (job title, company, category, hours only, max 200, no PII).
   - `WorkerDashboardDto` gained `generatedAt`, `timelineStart`, `timeline` (14 days: confirmed / external / conflict / pending), `monthlyHours`, `applicationMix`, `reputation`; recent applications carry `attendanceStatus`.
@@ -110,6 +116,19 @@
 
 ## 7. Implementation History (Chronological Log)
 
+### 2026-12-05 MYT — P2 — Notifications, employer Applications/Attendance nav, TC-40
+- **Branch:** `feature/p2-notifications` (from `main` @ `e62c74f`)
+- **Implemented:**
+  - Requirement re-audit of P2 scope: every P0 item in P2-T1…T4 was done except FR-10.1 (application status notifications) and the P2-T1 employer nav items Applications / Attendance.
+  - **Notification bell** in the top nav (desktop and phone) with unread badge, panel, "Mark all read", per-item links; polls every 60 s and on tab focus; read state per browser (seen ids in `localStorage`). Worker feed: selected / not selected, shift reminders (24 h before start, check-out reminder while checked in), schedule clashes, attendance verified / flagged, reviews received. Employer feed: new applicants, withdrawals, check-outs awaiting verification, reviews received. Derived from existing records (FR-10 allows persisted records + polling); no FFK penalty wording.
+  - **Employer nav:** Dashboard, My Jobs, Applications, Attendance, Reviews, Bot, Company Profile. Applications and Attendance are views of `/employer/jobs` (AGENTS.md §5.3 has no standalone pages): Applications lists shifts with awaiting / selected / not selected / withdrew counts → `/employer/jobs/[id]#applicants`; Attendance shows per-shift progress bar (verified / to verify / checked in / flagged / not started) → `/employer/jobs/[id]/attendance`. Nav highlight follows `?view=` and the per-job attendance page. Phone tab bar: Jobs, Applicants, Attendance, Reviews, Bot.
+  - **TC-40** verified: a second employer gets `403 FORBIDDEN` on update, close, read and applicant list of another employer's job; job unchanged. Temp employer deleted.
+- **Files Created:** `backend/services/notification.service.ts`, `app/api/notifications/route.ts`, `shared/validations/notification.ts`, `frontend/components/layout/NotificationBell.tsx`, `frontend/components/marketplace/EmployerJobViews.tsx`
+- **Files Modified:** `frontend/components/layout/{TopNav.tsx,MobileTabBar.tsx,nav-config.ts}`, `app/(dashboard)/employer/jobs/page.tsx`, `frontend/components/marketplace/EmployerJobManager.tsx` (`#applicants` anchor), `backend/services/job.service.ts` (attendance counts), `shared/validations/job.ts`, `team_log.md`
+- **API / Schema / Env Changes:** `GET /api/notifications` (new); `EmployerJobDto.attendance` (new field). No Prisma or env changes.
+- **Validation:** `npx tsc --noEmit` OK; `npm run lint` OK; `npm test` 72/72 pass; `npm run build` OK. Live (localhost): worker applied → employer feed showed the applicant → employer accepted → worker bell showed "You were selected…", mark-all-read persisted after reload; employer Applications / Attendance views and nav highlight checked at 1280px and 375px (no horizontal overflow, no console or server errors). Test application deleted; DB back to 3 users / 0 applications / 0 attendance / 0 reviews.
+- **Known Issues / Next Dependency:** Read state is per browser (no DB table by design). Still not built, P1 priority, need new DB fields owned by P1 (`prisma/`): FR-08.8 choose public passport sections; FR-07.10/11 review reporting and moderation.
+
 ### 2026-12-05 MYT — P2 / Claude Code — P2 Visual UI: usability and visibility audit
 - **Branch:** `feature/p2-visual-ui`
 - **Implemented:** Browser audit of every chart and clickable on desktop and 375px mobile, using stress-test data (7 employers with long names, 6 categories, overlapping shifts). Fixes:
@@ -169,7 +188,7 @@
   - Conflicts warn, never block: workers and employers confirm an overlap explicitly (no auto-cancel, no penalty).
   - Accepting beyond `requiredWorkers` is allowed (shown as "x of y selected"), not blocked.
   - Height/weight are deliberately not shown to employers (no visibility-control field in schema yet).
-  - FR-03.9 / FR-10.1 notifications: status is visible on `/applications`; no notification records yet.
+  - FR-03.9 / FR-10.1 notifications: ~~no notification records yet~~ → done in `feature/p2-notifications` (derived feed + bell).
 
 ### 2026-12-05 MYT — P2 / Claude Code — P2-T1: Global Layout & Landing Page
 - **Branch:** `feature/p2-layout`

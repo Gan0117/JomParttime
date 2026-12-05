@@ -142,6 +142,8 @@ export interface EmployerJobDto extends JobSummaryDto {
   description: string;
   instructions: string | null;
   counts: { pending: number; accepted: number; rejected: number; withdrawn: number };
+  /** Attendance progress of accepted workers (employer Attendance view). */
+  attendance: { notStarted: number; checkedIn: number; awaitingVerification: number; verified: number; flagged: number };
 }
 
 export interface ApplicantDto {

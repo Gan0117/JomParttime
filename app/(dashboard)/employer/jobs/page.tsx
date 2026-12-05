@@ -3,11 +3,17 @@ import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 import { getCurrentUser } from "@/backend/auth/session";
 import { listEmployerJobs } from "@/backend/services/job.service";
-import { EmployerJobList } from "@/frontend/components/marketplace/EmployerJobList";
+import { EmployerJobViews, type EmployerJobsViewKey } from "@/frontend/components/marketplace/EmployerJobViews";
 
 export const dynamic = "force-dynamic";
 
-export default async function EmployerJobsPage() {
+export default async function EmployerJobsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string }>;
+}) {
+  const { view: rawView } = await searchParams;
+  const view: EmployerJobsViewKey = rawView === "applications" || rawView === "attendance" ? rawView : "all";
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "EMPLOYER") redirect("/marketplace");
@@ -20,10 +26,14 @@ export default async function EmployerJobsPage() {
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">My jobs</p>
           <h1 className="mt-1.5 font-heading text-2xl font-bold tracking-[-0.02em] text-[#09090b] sm:text-[32px] sm:leading-[38px]">
-            Shift listings
+            {view === "applications" ? "Applications" : view === "attendance" ? "Attendance" : "Shift listings"}
           </h1>
           <p className="mt-1.5 text-sm text-[#6b7280] sm:text-base">
-            Manage listings, review applicants and verify attendance per shift.
+            {view === "applications"
+              ? "Every shift with applicants. Open one to review ComCards and accept or reject."
+              : view === "attendance"
+                ? "Check-in and check-out progress of accepted workers. Open a shift to verify or flag."
+                : "Manage listings, review applicants and verify attendance per shift."}
           </p>
         </div>
         <Link
@@ -35,7 +45,7 @@ export default async function EmployerJobsPage() {
         </Link>
       </div>
       <div className="mt-6">
-        <EmployerJobList jobs={jobs} />
+        <EmployerJobViews jobs={jobs} view={view} />
       </div>
     </main>
   );

@@ -135,7 +135,7 @@ export function EmployerJobManager({ job, applicants }: { job: EmployerJobDto; a
         )}
       </section>
 
-      <section className="mt-8">
+      <section id="applicants" className="mt-8 scroll-mt-24">
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">Applicants</p>

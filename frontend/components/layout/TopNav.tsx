@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/frontend/lib/utils";
 import { BrandMark } from "@/frontend/components/layout/BrandMark";
+import { NotificationBell } from "@/frontend/components/layout/NotificationBell";
 import { UserMenu } from "@/frontend/components/layout/UserMenu";
 import {
   getNavItems,
@@ -24,6 +25,7 @@ interface TopNavProps {
  */
 export function TopNav({ role, displayName, subtitle }: TopNavProps) {
   const pathname = usePathname();
+  const view = useSearchParams().get("view");
   const items = getNavItems(role);
 
   return (
@@ -33,7 +35,7 @@ export function TopNav({ role, displayName, subtitle }: TopNavProps) {
 
         <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-0.5 md:flex">
           {items.map((item) => {
-            const active = isNavItemActive(pathname, item.href);
+            const active = isNavItemActive(pathname, item.href, view);
             const Icon = item.icon;
             return (
               <Link
@@ -55,7 +57,8 @@ export function TopNav({ role, displayName, subtitle }: TopNavProps) {
           })}
         </nav>
 
-        <div className="ml-auto md:ml-0">
+        <div className="ml-auto flex items-center gap-2 md:ml-0">
+          <NotificationBell role={role} />
           <UserMenu role={role} displayName={displayName} subtitle={subtitle} />
         </div>
       </div>
