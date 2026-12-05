@@ -1,4 +1,5 @@
 import "server-only";
+import sharp from "sharp";
 import { AuthError } from "@/backend/auth/session";
 import { prisma } from "@/backend/db/prisma";
 import {
@@ -201,8 +202,18 @@ export async function extractWorkerComCard(
     uploadedComCard = await uploadWorkerComCard(userId, payload.file);
 
     if (validated.contentType.startsWith("image/")) {
-      const buffer = Buffer.from(await payload.file.arrayBuffer());
-      imageBase64 = buffer.toString("base64");
+      const rawBuffer = Buffer.from(await payload.file.arrayBuffer());
+      try {
+        const resizedBuffer = await sharp(rawBuffer)
+          .rotate()
+          .resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true })
+          .jpeg({ quality: 82 })
+          .toBuffer();
+        imageBase64 = resizedBuffer.toString("base64");
+        mimeType = "image/jpeg";
+      } catch {
+        imageBase64 = rawBuffer.toString("base64");
+      }
     } else if (!textContent) {
       throw new IlmuServiceError(
         "AI_UNAVAILABLE",

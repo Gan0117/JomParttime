@@ -4,6 +4,9 @@ import {
   type TelegramUpdate,
 } from "@/backend/services/telegram.service";
 
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest) {
   const configuredSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim();
   if (configuredSecret) {

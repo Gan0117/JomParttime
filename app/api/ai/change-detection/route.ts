@@ -9,6 +9,8 @@ import {
 } from "@/backend/services/capture.service";
 import { editableCaptureFieldsSchema } from "@/shared/validations/capture";
 
+export const maxDuration = 60;
+
 const changeDetectionRequestSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("detect").default("detect"),
