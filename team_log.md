@@ -136,7 +136,7 @@
   - `backend/services/capture.service.ts`: Eliminated per-day sequential DB loops in `batchConfirmCaptures` and `batchUpdateCaptures` by fetching overlapping `Application(ACCEPTED)`, `JobCapture(CONFIRMED)`, and pending captures once via `Promise.all`, computing overlaps in-memory with `hasTimeOverlap`, and executing all updates + auto-declines in a single `prisma.$transaction(...)`.
   - `ApplyPanel.tsx`, `ApplicantCard.tsx`, `ApplicationsList.tsx`, `EmployerJobManager.tsx`, `ChatCaptureInput.tsx`: Added instant optimistic local state updates (with error rollback + Sonner toast) and non-blocking `startTransition(() => router.refresh())`.
 - **Files Modified:** `backend/services/job.service.ts`, `backend/services/capture.service.ts`, `frontend/components/marketplace/ApplyPanel.tsx`, `frontend/components/marketplace/ApplicantCard.tsx`, `frontend/components/marketplace/ApplicationsList.tsx`, `frontend/components/marketplace/EmployerJobManager.tsx`, `frontend/components/bot/ChatCaptureInput.tsx`, `team_log.md`.
-- **Validation:** Pending verification (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`).
+- **Validation:** `npm test` (84/84 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-05 19:12 MYT — Senior UI/UX Designer & Frontend Engineer — Mobile `TabsList` Overlap & 375px Overflow Fix (`fix/mobile-overflow-and-tabs`)
 - **Branch:** `fix/mobile-overflow-and-tabs` → `main`
