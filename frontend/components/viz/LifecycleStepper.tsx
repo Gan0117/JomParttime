@@ -2,7 +2,16 @@ import { APPLICATION_LIFECYCLE, applicationLifecycle } from "@/shared/lib/viz-ma
 import { cn } from "@/frontend/lib/utils";
 
 /** Segmented journey bar: Applied → Selected → Checked in → Checked out → Verified (MouManTAI LifecycleStepper). */
-export function LifecycleStepper({ status, attendanceStatus }: { status: string; attendanceStatus: string | null }) {
+export function LifecycleStepper({
+  status,
+  attendanceStatus,
+  showLabels = false,
+}: {
+  status: string;
+  attendanceStatus: string | null;
+  /** Name each step under the bar (use where there is room, e.g. the applications page). */
+  showLabels?: boolean;
+}) {
   const { current, ended } = applicationLifecycle(status, attendanceStatus);
   const steps = APPLICATION_LIFECYCLE;
   const next = !ended ? steps[current + 1] : undefined;
@@ -35,6 +44,15 @@ export function LifecycleStepper({ status, attendanceStatus }: { status: string;
           />
         ))}
       </ol>
+      {showLabels ? (
+        <ol className="mt-1 grid grid-cols-5 gap-[3px] text-[10.5px] leading-tight" aria-hidden>
+          {steps.map((step, i) => (
+            <li key={step} className={cn("break-words", !ended && i <= current ? "font-semibold text-[#1d4ed8]" : "text-[#9ca3af]")} title={step}>
+              {step}
+            </li>
+          ))}
+        </ol>
+      ) : null}
       <p className="mt-1 text-[11.5px] text-[#9ca3af]">
         {ended ? (ended === "Flagged" ? "PIC is reviewing this shift" : "Journey ended") : next ? `Next: ${next}` : "Journey complete"}
       </p>

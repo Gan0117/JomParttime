@@ -71,7 +71,7 @@ export function ApplicationsList({ applications }: { applications: WorkerApplica
           />
         </section>
       ) : null}
-      <div role="tablist" className="-mx-1 flex gap-1 overflow-x-auto pb-1">
+      <div role="tablist" className="flex flex-wrap gap-1.5 pb-1">
         {TABS.map((item) => {
           const count =
             item.key === "ALL" ? applications.length : applications.filter((app) => app.status === item.key).length;
@@ -127,10 +127,10 @@ export function ApplicationsList({ applications }: { applications: WorkerApplica
                 <StatusPill status={app.status} />
               </div>
               <div className="mt-3 max-w-md">
-                <LifecycleStepper status={app.status} attendanceStatus={app.attendanceStatus} />
+                <LifecycleStepper status={app.status} attendanceStatus={app.attendanceStatus} showLabels />
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                {app.status === "ACCEPTED" ? (
+                {app.status === "ACCEPTED" && (!app.attendanceStatus || ["NOT_STARTED", "CHECKED_IN"].includes(app.attendanceStatus)) ? (
                   <Link
                     href={`/attendance/${app.id}`}
                     className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#09090b] px-4 text-sm font-semibold text-white"

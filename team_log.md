@@ -110,6 +110,21 @@
 
 ## 7. Implementation History (Chronological Log)
 
+### 2026-12-05 MYT — P2 / Claude Code — P2 Visual UI: usability and visibility audit
+- **Branch:** `feature/p2-visual-ui`
+- **Implemented:** Browser audit of every chart and clickable on desktop and 375px mobile, using stress-test data (7 employers with long names, 6 categories, overlapping shifts). Fixes:
+  - Shift timeline: the hover tooltip was clipped by the scroll box. Details now show in a strip under the chart (hover, tap or keyboard previews; click pins; Open / unpin buttons). Also: "Now" badge no longer cut at the edge, larger bars, "Sat 5"-style day labels, no stray scrollbar, swipe hint on phones, title wraps on phones.
+  - Experience network: the detail panel covered the selected node. It now sits beside the map (below on phones) with an "Explore the map" guide. Legend moved out of the canvas, nodes kept inside safe margins with more spacing, full names on hover, Esc closes, and the canvas opens centred on phones. Coordinates are rounded, which fixes a hydration mismatch.
+  - Column chart: tooltip stays inside the card at both edges and sits in the plot so it no longer covers the panel header.
+  - Dashboards: stat tiles and hero rings are now links (calendar, applications, passport, reviews, employer jobs, `#pending-verification`) with hover states.
+  - Applications: lifecycle step names under the bar, status tabs wrap, Check-In / Out hidden once a shift is checked out.
+  - Bar lists: full label on hover, wider label column.
+  - Mobile overflow: the passport share link and long job titles no longer widen the page (grids use `minmax(0,1fr)`).
+- **Files Modified:** `frontend/components/viz/{ShiftTimeline,ExperienceNetwork,ColumnChart,HBarList,LifecycleStepper}.tsx`, `frontend/components/layout/{DashboardParts,WorkerDashboard,EmployerDashboard}.tsx`, `frontend/components/marketplace/ApplicationsList.tsx`, `frontend/components/passport/{PassportView,PassportSettingsCard}.tsx`, `app/(dashboard)/passport/page.tsx`, `team_log.md`.
+- **API / Schema / Env Changes:** None.
+- **Validation:** `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm test` (72/72), `npm run build` (exit 0). Every P2 page checked at 375px for both roles: page width equals screen width on all of them. Temporary `[VIZ-DEMO]` jobs and `viz-demo-*@example.test` users deleted afterwards; the DB is back to 3 users, 3 jobs, 0 applications/attendance/reviews.
+- **Known Issues / Next Dependency:** None new.
+
 ### 2026-12-05 MYT — P2 / Claude Code — P2 Visual UI: data visualisation pass
 - **Branch:** `feature/p2-visual-ui` (branched from `feature/p2-passport`)
 - **Implemented:** A reusable `frontend/components/viz/` kit, modelled on the MouManTAI impact tracker. Single brand-blue series, status colours only for states and always labelled, hover/focus tooltips, legends, `prefers-reduced-motion` respected. Worker dashboard: obsidian hero with passport / rating / hit-rate rings, 14-day shift timeline (lanes for overlaps, Now marker, pinned detail card), verified-hours column chart, per-application lifecycle steppers, application-mix bar. Employer dashboard: seats / attendance / rating rings, hiring funnel with conversion notes, 14-day applications chart, per-shift seat-fill rings, rating breakdown. Passport (own + public): rating ring, interactive experience network (worker → categories → employers; select to trace with animated edges and a detail panel), monthly hours chart, vertical verified-history timeline, endorsement / rating / category bars, ring completion card. Applications: at-a-glance status bar and a lifecycle stepper per card. Job cards: seat-dot strip and a "Filling fast" label. Reviews: reputation panel (average ring, star breakdown, top endorsements).

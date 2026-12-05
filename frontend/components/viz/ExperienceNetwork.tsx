@@ -29,7 +29,7 @@ interface NetEdge {
 }
 
 const W = 640;
-const H = 380;
+const H = 440;
 const MAX_CATEGORIES = 5;
 const MAX_COMPANIES = 7;
 
@@ -61,11 +61,12 @@ function buildGraph(name: string, shifts: NetworkShift[]) {
   const ring = (count: number, rx: number, ry: number, offset: number) =>
     Array.from({ length: count }, (_, i) => {
       const angle = offset + (i / count) * Math.PI * 2;
-      return { x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry };
+      // Rounded so server and browser produce identical markup (no hydration mismatch from float noise).
+      return { x: Math.round((cx + Math.cos(angle) * rx) * 10) / 10, y: Math.round((cy + Math.sin(angle) * ry) * 10) / 10 };
     });
 
   const catPos = ring(categories.size, 135, 92, -Math.PI / 2);
-  const coPos = ring(companies.size, 270, 150, -Math.PI / 2 + Math.PI / Math.max(companies.size, 1));
+  const coPos = ring(companies.size, 236, 152, -Math.PI / 2 + Math.PI / Math.max(companies.size, 1));
 
   const nodes: NetNode[] = [{ id: "worker", kind: "worker", label: name, x: cx, y: cy, shifts }];
   [...categories.entries()].forEach(([label, list], i) =>
@@ -114,6 +115,14 @@ export function ExperienceNetwork({ name, shifts }: { name: string; shifts: Netw
     const el = scrollerRef.current;
     if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
   }, []);
+  useEffect(() => {
+    if (!selectedId) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selectedId]);
   const focusId = hoverId ?? selectedId;
   const lit = focusId ? connected(graph.edges, focusId) : null;
   const selected = graph.nodes.find((node) => node.id === selectedId) ?? null;
@@ -129,14 +138,15 @@ export function ExperienceNetwork({ name, shifts }: { name: string; shifts: Netw
   }
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-[#e5e7eb] bg-white bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:18px_18px]">
+    <div className="overflow-hidden rounded-xl border border-[#e5e7eb] bg-white lg:grid lg:grid-cols-[minmax(0,1fr)_280px]">
       <style>{`
         @keyframes jp-flow { to { stroke-dashoffset: -20; } }
         .jp-edge-active { stroke-dasharray: 6 4; animation: jp-flow 1s linear infinite; }
         @media (prefers-reduced-motion: reduce) { .jp-edge-active { animation: none; } }
       `}</style>
+      <div className="min-w-0 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:18px_18px]">
       <div ref={scrollerRef} className="overflow-x-auto">
-        <div className="relative mx-auto min-w-[500px]" style={{ aspectRatio: `${W} / ${H}` }}>
+        <div className="relative mx-auto min-w-[600px]" style={{ aspectRatio: `${W} / ${H}` }}>
           <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full" aria-hidden>
             {graph.edges.map((edge) => {
               const a = byId.get(edge.from)!;
@@ -147,10 +157,10 @@ export function ExperienceNetwork({ name, shifts }: { name: string; shifts: Netw
               return (
                 <path
                   key={`${edge.from}-${edge.to}`}
-                  d={`M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}`}
+                  d={`M ${a.x} ${a.y} Q ${Math.round(mx * 10) / 10} ${Math.round(my * 10) / 10} ${b.x} ${b.y}`}
                   fill="none"
                   stroke={active ? "#1d4ed8" : "#d1d5db"}
-                  strokeWidth={active ? 2.4 : 1 + (edge.weight / maxWeight) * 2}
+                  strokeWidth={active ? 2.4 : Math.round((1 + (edge.weight / maxWeight) * 2) * 100) / 100}
                   opacity={lit && !active ? 0.18 : 1}
                   className={cn("transition-[stroke,opacity] duration-150", active && "jp-edge-active")}
                 />
@@ -172,9 +182,10 @@ export function ExperienceNetwork({ name, shifts }: { name: string; shifts: Netw
                 onFocus={() => setHoverId(node.id)}
                 onBlur={() => setHoverId(null)}
                 aria-pressed={selectedId === node.id}
+                title={`${node.label} · ${node.shifts.length} verified shift${node.shifts.length === 1 ? "" : "s"}`}
                 aria-label={`${KIND_LABEL[node.kind]}: ${node.label}, ${node.shifts.length} verified shift${node.shifts.length === 1 ? "" : "s"}`}
                 className={cn(
-                  "group absolute flex w-[120px] -translate-x-1/2 flex-col items-center gap-1 text-center outline-none transition-opacity duration-150",
+                  "group absolute flex w-[112px] -translate-x-1/2 cursor-pointer flex-col items-center gap-1 text-center outline-none transition-opacity duration-150",
                   dim && "opacity-30"
                 )}
                 style={{ left: `${(node.x / W) * 100}%`, top: `calc(${(node.y / H) * 100}% - ${size / 2}px)` }}
@@ -200,56 +211,66 @@ export function ExperienceNetwork({ name, shifts }: { name: string; shifts: Netw
           })}
         </div>
       </div>
-
-      <div className="pointer-events-none absolute bottom-3 left-3 hidden flex-col gap-1 rounded-lg border border-[#e5e7eb] bg-white/95 px-3 py-2 text-[11.5px] text-[#374151] sm:flex">
-        <span className="text-[10px] font-bold uppercase tracking-[0.06em] text-[#9ca3af]">Legend</span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[#e5e7eb] bg-white px-3 py-2 text-[11.5px] text-[#374151]">
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#09090b]" />Worker</span>
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-2 border-[#1d4ed8]" />Category</span>
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-2 border-[#d1d5db]" />Employer</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-2 border-[#9ca3af]" />Employer</span>
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#16a34a]" />Verified shifts</span>
+        <span className="ml-auto text-[#9ca3af] sm:hidden">Swipe sideways to see the whole map</span>
       </div>
-      {!selected ? (
-        <span className="pointer-events-none absolute bottom-3 right-3 rounded-full border border-[#e5e7eb] bg-white px-3 py-1 text-[11.5px] text-[#6b7280]">
-          Click a node to trace it
-        </span>
-      ) : null}
+      </div>
 
-      {selected ? (
-        <section
-          aria-live="polite"
-          className="border-t border-[#e5e7eb] bg-white p-4 sm:absolute sm:top-3 sm:right-3 sm:bottom-3 sm:w-[260px] sm:overflow-y-auto sm:rounded-xl sm:border sm:shadow-[0_8px_24px_rgba(0,0,0,0.08)]"
-        >
-          <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#9ca3af]">{KIND_LABEL[selected.kind]}</p>
-              <h3 className="font-heading text-base font-bold text-[#09090b]">{selected.label}</h3>
+      <section
+        aria-live="polite"
+        className="border-t border-[#e5e7eb] bg-white p-4 lg:border-t-0 lg:border-l"
+      >
+        {selected ? (
+          <>
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#9ca3af]">{KIND_LABEL[selected.kind]}</p>
+                <h3 className="font-heading text-base font-bold leading-snug text-[#09090b]">{selected.label}</h3>
+              </div>
+              <button type="button" onClick={() => setSelectedId(null)} aria-label="Close details" className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-[#f3f4f6]">
+                <X className="h-4 w-4 text-[#6b7280]" />
+              </button>
             </div>
-            <button type="button" onClick={() => setSelectedId(null)} aria-label="Close details" className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#f3f4f6]">
-              <X className="h-4 w-4 text-[#6b7280]" />
-            </button>
+            <dl className="mt-3 grid grid-cols-2 gap-2">
+              <div className="rounded-lg border border-[#e5e7eb] p-2.5">
+                <dt className="text-[11px] text-[#6b7280]">Verified shifts</dt>
+                <dd className="font-heading text-lg font-bold tabular-nums">{selected.shifts.length}</dd>
+              </div>
+              <div className="rounded-lg border border-[#e5e7eb] p-2.5">
+                <dt className="text-[11px] text-[#6b7280]">Verified hours</dt>
+                <dd className="font-heading text-lg font-bold tabular-nums">
+                  {selected.shifts.reduce((sum, s) => sum + (s.hours ?? 0), 0).toFixed(1)}
+                </dd>
+              </div>
+            </dl>
+            <ul className="mt-3 space-y-1.5 text-[12.5px]">
+              {selected.shifts.slice(0, 8).map((shift, i) => (
+                <li key={i} className="flex justify-between gap-2">
+                  <span className="min-w-0">
+                    <span className="block truncate text-[#374151]" title={shift.jobTitle}>{shift.jobTitle}</span>
+                    {selected.kind !== "company" ? (
+                      <span className="block truncate text-[11px] text-[#9ca3af]" title={shift.companyName}>{shift.companyName}</span>
+                    ) : null}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-[#9ca3af]">{shift.hours !== null ? `${shift.hours.toFixed(1)}h` : "—"}</span>
+                </li>
+              ))}
+              {selected.shifts.length > 8 ? <li className="text-[11.5px] text-[#9ca3af]">+{selected.shifts.length - 8} more</li> : null}
+            </ul>
+            <p className="mt-3 text-[11px] text-[#9ca3af]">Press Esc or click the node again to close.</p>
+          </>
+        ) : (
+          <div className="text-[13px] text-[#6b7280]">
+            <p className="font-semibold text-[#111827]">Explore the map</p>
+            <p className="mt-1">Click any circle to see its verified shifts and hours, and to highlight how it connects back to the worker.</p>
+            <p className="mt-2 text-[#9ca3af]">Bigger lines mean more shifts together.</p>
           </div>
-          <dl className="mt-3 grid grid-cols-2 gap-2">
-            <div className="rounded-lg border border-[#e5e7eb] p-2.5">
-              <dt className="text-[11px] text-[#6b7280]">Verified shifts</dt>
-              <dd className="font-heading text-lg font-bold tabular-nums">{selected.shifts.length}</dd>
-            </div>
-            <div className="rounded-lg border border-[#e5e7eb] p-2.5">
-              <dt className="text-[11px] text-[#6b7280]">Verified hours</dt>
-              <dd className="font-heading text-lg font-bold tabular-nums">
-                {selected.shifts.reduce((sum, s) => sum + (s.hours ?? 0), 0).toFixed(1)}
-              </dd>
-            </div>
-          </dl>
-          <ul className="mt-3 space-y-1.5 text-[12.5px]">
-            {selected.shifts.slice(0, 6).map((shift, i) => (
-              <li key={i} className="flex justify-between gap-2">
-                <span className="truncate text-[#374151]">{shift.jobTitle}</span>
-                <span className="shrink-0 tabular-nums text-[#9ca3af]">{shift.hours !== null ? `${shift.hours.toFixed(1)}h` : "—"}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+        )}
+      </section>
     </div>
   );
 }

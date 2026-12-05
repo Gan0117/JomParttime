@@ -38,11 +38,11 @@ export function WorkerDashboard({ data, fullName }: { data: WorkerDashboardDto; 
             </p>
           </div>
           <div className="flex gap-4 sm:gap-8">
-            <figure className="flex flex-col items-center gap-1.5">
+            <Link href="/passport" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <RingGauge dark value={data.passport.completion.percent / 100} center={`${data.passport.completion.percent}%`} caption="complete" size={96} className="h-20 w-20 sm:h-24 sm:w-24" label={`Passport ${data.passport.completion.percent}% complete`} />
-              <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50">Passport</figcaption>
-            </figure>
-            <figure className="flex flex-col items-center gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50 transition-colors group-hover:text-white">Passport</span>
+            </Link>
+            <Link href="/reviews" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <RingGauge
                 dark
                 value={(reputation.averageRating ?? 0) / 5}
@@ -52,9 +52,9 @@ export function WorkerDashboard({ data, fullName }: { data: WorkerDashboardDto; 
                 size={96} className="h-20 w-20 sm:h-24 sm:w-24"
                 label={`Average rating ${reputation.averageRating ?? "none"} out of 5`}
               />
-              <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50">Rating</figcaption>
-            </figure>
-            <figure className="flex flex-col items-center gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50 transition-colors group-hover:text-white">Rating</span>
+            </Link>
+            <Link href="/applications" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <RingGauge
                 dark
                 parts={[{ value: totalApps ? applicationMix.accepted / totalApps : 0, color: "#22c55e" }]}
@@ -63,8 +63,8 @@ export function WorkerDashboard({ data, fullName }: { data: WorkerDashboardDto; 
                 size={96} className="h-20 w-20 sm:h-24 sm:w-24"
                 label={`${applicationMix.accepted} of ${totalApps} applications selected`}
               />
-              <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50">Hit rate</figcaption>
-            </figure>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50 transition-colors group-hover:text-white">Hit rate</span>
+            </Link>
           </div>
         </div>
       </section>
@@ -96,10 +96,10 @@ export function WorkerDashboard({ data, fullName }: { data: WorkerDashboardDto; 
       ) : null}
 
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Confirmed" value={stats.confirmedCommitments.toString()} icon={CalendarCheck} tone="verified" />
-        <StatTile label="Pending applications" value={stats.pendingApplications.toString()} icon={Hourglass} tone="pending" />
-        <StatTile label="Verified hours" value={stats.verifiedHours.toFixed(1)} icon={Clock} />
-        <StatTile label="Reviews to give" value={stats.reviewsToGive.toString()} icon={Star} tone={stats.reviewsToGive ? "pending" : "neutral"} />
+        <StatTile href="/calendar" label="Confirmed" value={stats.confirmedCommitments.toString()} icon={CalendarCheck} tone="verified" />
+        <StatTile href="/applications" label="Pending applications" value={stats.pendingApplications.toString()} icon={Hourglass} tone="pending" />
+        <StatTile href="/passport" label="Verified hours" value={stats.verifiedHours.toFixed(1)} icon={Clock} />
+        <StatTile href="/reviews" label="Reviews to give" value={stats.reviewsToGive.toString()} icon={Star} tone={stats.reviewsToGive ? "pending" : "neutral"} />
       </div>
 
       {data.conflicts.length ? (
@@ -124,7 +124,7 @@ export function WorkerDashboard({ data, fullName }: { data: WorkerDashboardDto; 
         </Panel>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
           <Panel title="Verified hours · last 6 months" href="/passport" linkLabel="Passport">
             <p className="-mt-1 mb-4 text-[13px] text-[#6b7280]">

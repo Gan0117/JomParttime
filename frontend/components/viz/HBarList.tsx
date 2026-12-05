@@ -14,8 +14,8 @@ export function HBarList({ rows, max, ariaLabel }: { rows: HBarRow[]; max?: numb
   return (
     <ul className="space-y-3" aria-label={ariaLabel}>
       {rows.map((row) => (
-        <li key={row.label} className="grid grid-cols-[minmax(96px,1fr)_2fr_auto] items-center gap-x-3 gap-y-0.5 text-[13px]">
-          <span className="truncate font-medium text-[#111827]">{row.label}</span>
+        <li key={row.label} className="grid grid-cols-[minmax(104px,1.2fr)_2fr_auto] items-center gap-x-3 gap-y-0.5 text-[13px]">
+          <span className="truncate font-medium text-[#111827]" title={row.label}>{row.label}</span>
           <span className="h-2.5 overflow-hidden rounded-full bg-[#f3f4f6]" aria-hidden>
             <span
               className="block h-full rounded-full transition-[width] duration-700 ease-out motion-reduce:transition-none"

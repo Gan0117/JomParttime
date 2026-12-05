@@ -59,7 +59,7 @@ export function ColumnChart({
               <button
                 key={d.key}
                 type="button"
-                className="group relative flex h-full flex-1 items-end justify-center outline-none"
+                className="group relative flex h-full flex-1 cursor-pointer items-end justify-center outline-none"
                 style={{ width: `${W}%` }}
                 onMouseEnter={() => setActive(i)}
                 onMouseLeave={() => setActive(null)}
@@ -86,8 +86,14 @@ export function ColumnChart({
         </div>
         {active !== null ? (
           <div
-            className="pointer-events-none absolute z-10 -translate-x-1/2 rounded-lg border border-[#e5e7eb] bg-white px-2.5 py-1.5 text-[12px] shadow-[0_8px_24px_rgba(0,0,0,0.08)]"
-            style={{ left: `calc(${(active + 0.5) * W}% - ${((active + 0.5) / data.length) * 32}px)`, bottom: "100%" }}
+            className="pointer-events-none absolute z-10 rounded-lg border border-[#e5e7eb] bg-white px-2.5 py-1.5 text-[12px] shadow-[0_8px_24px_rgba(0,0,0,0.08)]"
+            // Anchor slides from the tooltip's left edge (first bar) to its right edge (last bar) so it never leaves the card.
+            style={{
+              left: `calc(${(active + 0.5) * W}% - ${((active + 0.5) / data.length) * 32}px)`,
+              // Sit just above the hovered bar, inside the plot, so the panel header stays readable.
+              top: `max(0px, calc(${100 - (data[active].value / niceMax) * 100}% - 60px))`,
+              transform: `translateX(-${((active + 0.5) / data.length) * 100}%)`,
+            }}
           >
             <p className="whitespace-nowrap font-semibold text-[#111827]">{data[active].label}</p>
             <p className="whitespace-nowrap tabular-nums text-[#374151]">{formatValue(data[active].value, unit)}</p>

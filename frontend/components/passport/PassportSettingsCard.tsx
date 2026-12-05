@@ -62,7 +62,7 @@ export function PassportSettingsCard({ isPublic, publicPath }: { isPublic: boole
 
       <div className="mt-4 flex items-center gap-2 rounded-lg border border-[#e5e7eb] bg-[#f3f4f6] px-3 py-2">
         <Link2 className="h-3.5 w-3.5 shrink-0 text-[#6b7280]" />
-        <span className="truncate font-mono text-[12px] text-[#374151]">{publicPath}</span>
+        <span className="min-w-0 truncate font-mono text-[12px] text-[#374151]" title={publicPath}>{publicPath}</span>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         <button

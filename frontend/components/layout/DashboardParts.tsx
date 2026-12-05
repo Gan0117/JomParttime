@@ -2,11 +2,13 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-export function StatTile({ label, value, icon: Icon, tone = "neutral" }: {
+export function StatTile({ label, value, icon: Icon, tone = "neutral", href }: {
   label: string;
   value: string;
   icon: LucideIcon;
   tone?: "neutral" | "pending" | "conflict" | "verified";
+  /** Makes the whole tile a link to where that number comes from. */
+  href?: string;
 }) {
   const toneClass = {
     neutral: "text-[#6b7280]",
@@ -14,25 +16,36 @@ export function StatTile({ label, value, icon: Icon, tone = "neutral" }: {
     conflict: "text-[#b91c1c]",
     verified: "text-[#15803d]",
   }[tone];
-  return (
-    <div className="rounded-2xl border border-[#e5e7eb] p-4">
+  const body = (
+    <>
       <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">
-        <Icon className={`h-3.5 w-3.5 ${toneClass}`} />
-        {label}
+        <Icon className={`h-3.5 w-3.5 shrink-0 ${toneClass}`} />
+        <span className="min-w-0 flex-1">{label}</span>
+        {href ? <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#d1d5db] transition-colors group-hover:text-[#1d4ed8]" aria-hidden /> : null}
       </p>
       <p className="mt-1 font-heading text-2xl font-bold tabular-nums text-[#09090b]">{value}</p>
-    </div>
+    </>
+  );
+  if (!href) return <div className="rounded-2xl border border-[#e5e7eb] p-4">{body}</div>;
+  return (
+    <Link
+      href={href}
+      className="group block rounded-2xl border border-[#e5e7eb] p-4 transition-colors hover:border-[#1d4ed8] hover:bg-[#f8faff] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d4ed8]"
+    >
+      {body}
+    </Link>
   );
 }
 
-export function Panel({ title, href, linkLabel = "View all", children }: {
+export function Panel({ title, href, linkLabel = "View all", id, children }: {
   title: string;
+  id?: string;
   href?: string;
   linkLabel?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-[20px] border border-[#e5e7eb] p-5">
+    <section id={id} className="scroll-mt-24 rounded-[20px] border border-[#e5e7eb] p-5">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="font-heading text-base font-semibold text-[#111827]">{title}</h2>
         {href ? (

@@ -42,11 +42,11 @@ export function EmployerDashboard({ data, companyName }: { data: EmployerDashboa
             </Link>
           </div>
           <div className="flex gap-4 sm:gap-8">
-            <figure className="flex flex-col items-center gap-1.5">
+            <Link href="/employer/jobs" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <RingGauge dark parts={[{ value: seats ? filled / seats : 0, color: "#3b82f6" }]} center={pct(filled, seats)} caption="filled" size={96} className="h-20 w-20 sm:h-24 sm:w-24" label={`${filled} of ${seats} seats filled`} />
-              <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50">Seats</figcaption>
-            </figure>
-            <figure className="flex flex-col items-center gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50 transition-colors group-hover:text-white">Seats</span>
+            </Link>
+            <Link href="#pending-verification" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <RingGauge
                 dark
                 parts={[{ value: funnel.checkedOut ? funnel.verified / funnel.checkedOut : 0, color: "#22c55e" }]}
@@ -55,9 +55,9 @@ export function EmployerDashboard({ data, companyName }: { data: EmployerDashboa
                 size={96} className="h-20 w-20 sm:h-24 sm:w-24"
                 label={`${funnel.verified} of ${funnel.checkedOut} completed shifts verified`}
               />
-              <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50">Attendance</figcaption>
-            </figure>
-            <figure className="flex flex-col items-center gap-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50 transition-colors group-hover:text-white">Attendance</span>
+            </Link>
+            <Link href="/reviews" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <RingGauge
                 dark
                 parts={[{ value: (data.averageReceived ?? 0) / 5, color: "#f59e0b" }]}
@@ -66,21 +66,21 @@ export function EmployerDashboard({ data, companyName }: { data: EmployerDashboa
                 size={96} className="h-20 w-20 sm:h-24 sm:w-24"
                 label={`Workers rate you ${data.averageReceived ?? "not yet"} out of 5`}
               />
-              <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50">Worker rating</figcaption>
-            </figure>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50 transition-colors group-hover:text-white">Worker rating</span>
+            </Link>
           </div>
         </div>
       </section>
 
       <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-        <StatTile label="Active jobs" value={stats.activeJobs.toString()} icon={Briefcase} />
-        <StatTile label="Applications" value={stats.totalApplications.toString()} icon={Inbox} />
-        <StatTile label="Selected workers" value={stats.selectedWorkers.toString()} icon={UserCheck} tone="verified" />
-        <StatTile label="To verify" value={stats.pendingVerifications.toString()} icon={ClipboardCheck} tone={stats.pendingVerifications ? "pending" : "neutral"} />
-        <StatTile label="Reviews to give" value={stats.reviewsToGive.toString()} icon={Star} tone={stats.reviewsToGive ? "pending" : "neutral"} />
+        <StatTile href="/employer/jobs" label="Active jobs" value={stats.activeJobs.toString()} icon={Briefcase} />
+        <StatTile href="/employer/jobs" label="Applications" value={stats.totalApplications.toString()} icon={Inbox} />
+        <StatTile href="/employer/jobs" label="Selected workers" value={stats.selectedWorkers.toString()} icon={UserCheck} tone="verified" />
+        <StatTile href="#pending-verification" label="To verify" value={stats.pendingVerifications.toString()} icon={ClipboardCheck} tone={stats.pendingVerifications ? "pending" : "neutral"} />
+        <StatTile href="/reviews" label="Reviews to give" value={stats.reviewsToGive.toString()} icon={Star} tone={stats.reviewsToGive ? "pending" : "neutral"} />
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Panel title="Hiring funnel">
           <HBarList
             ariaLabel="Hiring funnel from application to review"
@@ -112,11 +112,11 @@ export function EmployerDashboard({ data, companyName }: { data: EmployerDashboa
         </Panel>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_340px]">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
           <Panel title="Upcoming shifts · seat fill" href="/employer/jobs" linkLabel="My jobs">
             {data.upcomingJobs.length ? (
-              <ul className="grid gap-3 sm:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {data.upcomingJobs.map((job) => (
                   <li key={job.jobId}>
                     <Link href={`/employer/jobs/${job.jobId}`} className="flex items-center gap-3 rounded-2xl border border-[#e5e7eb] p-3.5 transition-colors hover:border-[#1d4ed8]">
@@ -131,7 +131,7 @@ export function EmployerDashboard({ data, companyName }: { data: EmployerDashboa
                         label={`${job.acceptedCount} of ${job.requiredWorkers} selected, ${job.pendingCount} pending`}
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-[#111827]">{job.title}</p>
+                        <p className="truncate text-sm font-semibold text-[#111827]" title={job.title}>{job.title}</p>
                         <p className="text-[12px] tabular-nums text-[#6b7280]">
                           {formatMytDate(job.startAt)} · {formatMytTimeRange(job.startAt, job.endAt)}
                         </p>
@@ -156,7 +156,7 @@ export function EmployerDashboard({ data, companyName }: { data: EmployerDashboa
             ) : null}
           </Panel>
 
-          <Panel title="Pending attendance verification">
+          <Panel id="pending-verification" title="Pending attendance verification">
             {data.pendingVerifications.length ? (
               <ul className="divide-y divide-[#e5e7eb]">
                 {data.pendingVerifications.map((item) => (

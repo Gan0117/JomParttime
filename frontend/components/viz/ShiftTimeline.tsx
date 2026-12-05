@@ -74,28 +74,32 @@ export function ShiftTimeline({
   );
   const laneCount = Math.max(1, ...placed.map((p) => p.lane + 1));
   const [selected, setSelected] = useState<TimelineItem | null>(null);
-  const [hover, setHover] = useState<string | null>(null);
+  const [hover, setHover] = useState<TimelineItem | null>(null);
   const kinds = [...new Set(placed.map((p) => p.item.kind))];
+  // Hover/focus previews a shift; click pins it. Details live under the chart so nothing is clipped by the scroll area.
+  const shown = hover ?? selected;
+  const nowPos = positionInRange(now, start, end);
+  const LANE = 28;
 
   return (
     <div>
-      <div className="overflow-x-auto">
-        <div className="relative min-w-[560px] pt-6" style={{ height: 24 + laneCount * 26 + 28 }}>
+      <div className="overflow-x-auto overflow-y-hidden pb-1">
+        <div className="relative min-w-[640px] pt-7" style={{ height: 28 + laneCount * LANE + 30 }}>
           {Array.from({ length: days + 1 }, (_, i) => {
             const t = start + i * DAY;
             const date = new Date(t);
             const weekend = [0, 6].includes(new Date(t + 8 * 3600 * 1000).getUTCDay());
             return (
-              <div key={i} className="absolute top-6 bottom-6" style={{ left: `${(i / days) * 100}%` }}>
+              <div key={i} className="absolute top-7 bottom-7" style={{ left: i === days ? "calc(100% - 1px)" : `${(i / days) * 100}%` }}>
                 <div className={cn("h-full border-l", i % 7 === 0 ? "border-[#e5e7eb]" : "border-dashed border-[#f3f4f6]")} />
                 {i < days ? (
                   <span
                     className={cn(
-                      "absolute bottom-[-20px] left-1 whitespace-nowrap text-[10px] tabular-nums",
-                      weekend ? "text-[#6b7280]" : "text-[#9ca3af]"
+                      "absolute bottom-[-22px] left-1 whitespace-nowrap text-[10.5px] tabular-nums",
+                      weekend ? "font-semibold text-[#374151]" : "text-[#9ca3af]"
                     )}
                   >
-                    {date.toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", weekday: "narrow" })}
+                    {date.toLocaleDateString("en-MY", { timeZone: "Asia/Kuala_Lumpur", weekday: "short", day: "numeric" })}
                   </span>
                 ) : null}
               </div>
@@ -103,9 +107,14 @@ export function ShiftTimeline({
           })}
 
           {now >= start && now <= end ? (
-            <div className="absolute top-2 bottom-6 z-[1]" style={{ left: `${positionInRange(now, start, end) * 100}%` }}>
+            <div className="pointer-events-none absolute top-2 bottom-7 z-[1]" style={{ left: `${nowPos * 100}%` }}>
               <div className="h-full border-l-2 border-[#1d4ed8]" />
-              <span className="absolute -top-0.5 -translate-x-1/2 rounded-full bg-[#1d4ed8] px-1.5 text-[9.5px] font-bold uppercase tracking-wide text-white">
+              <span
+                className={cn(
+                  "absolute top-0 rounded-full bg-[#1d4ed8] px-1.5 text-[9.5px] font-bold uppercase leading-4 tracking-wide text-white",
+                  nowPos < 0.04 ? "left-0" : nowPos > 0.96 ? "right-0" : "-translate-x-1/2"
+                )}
+              >
                 Now
               </span>
             </div>
@@ -115,66 +124,89 @@ export function ShiftTimeline({
             const left = positionInRange(Date.parse(item.startAt), start, end);
             const right = positionInRange(Date.parse(item.endAt), start, end);
             const style = KIND_STYLE[item.kind];
+            const isSelected = selected?.id === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setSelected(item)}
-                onMouseEnter={() => setHover(item.id)}
+                onClick={() => setSelected(isSelected ? null : item)}
+                onMouseEnter={() => setHover(item)}
                 onMouseLeave={() => setHover(null)}
+                onFocus={() => setHover(item)}
+                onBlur={() => setHover(null)}
+                aria-pressed={isSelected}
                 aria-label={`${item.title}, ${formatMytDate(item.startAt)} ${formatMytTimeRange(item.startAt, item.endAt)}, ${style.label}`}
+                title={item.title}
                 className={cn(
-                  "absolute z-[2] h-[18px] min-w-[10px] rounded-[4px] ring-2 ring-white transition-transform hover:scale-y-125 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d4ed8]",
+                  "absolute z-[2] h-5 min-w-[16px] cursor-pointer rounded-[4px] ring-2 ring-white transition-transform hover:scale-y-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d4ed8]",
                   style.bar,
-                  selected?.id === item.id && "outline-2 outline-offset-2 outline-[#1d4ed8]"
+                  isSelected && "outline-2 outline-offset-2 outline-[#1d4ed8]"
                 )}
-                style={{ left: `${left * 100}%`, width: `${Math.max(right - left, 0.006) * 100}%`, top: 24 + lane * 26 + 4 }}
-              >
-                {hover === item.id ? (
-                  <span className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-lg border border-[#e5e7eb] bg-white px-2.5 py-1.5 text-left text-[12px] whitespace-nowrap shadow-[0_8px_24px_rgba(0,0,0,0.08)]">
-                    <span className="block font-semibold text-[#111827]">{item.title}</span>
-                    <span className="block tabular-nums text-[#6b7280]">
-                      {formatMytDate(item.startAt)} · {formatMytTimeRange(item.startAt, item.endAt)}
-                    </span>
-                  </span>
-                ) : null}
-              </button>
+                style={{
+                  // Keep short shifts at the far edge fully inside the axis.
+                  left: `min(${left * 100}%, calc(100% - 16px))`,
+                  width: `${Math.max(right - left, 0.006) * 100}%`,
+                  maxWidth: `${(1 - left) * 100}%`,
+                  top: 28 + lane * LANE + 4,
+                }}
+              />
             );
           })}
         </div>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#6b7280]">
+      <p className="mt-6 text-[11.5px] text-[#9ca3af] sm:hidden">Swipe the strip to see all {days} days.</p>
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#6b7280] sm:mt-7">
         {(kinds.length ? kinds : (["confirmed"] as const)).map((kind) => (
           <span key={kind} className="inline-flex items-center gap-1.5">
             <span className={cn("h-2.5 w-4 rounded-[3px]", KIND_STYLE[kind].bar)} aria-hidden />
             {KIND_STYLE[kind].label}
           </span>
         ))}
-        <span className="ml-auto text-[#9ca3af]">Click a shift for details</span>
       </div>
 
-      {selected ? (
-        <div className="mt-3 flex items-start gap-3 rounded-xl border border-[#e5e7eb] bg-white p-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.06)]">
-          <span className={cn("mt-1 h-2.5 w-2.5 shrink-0 rounded-full", KIND_STYLE[selected.kind].dot)} aria-hidden />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-[#111827]">{selected.title}</p>
-            <p className="text-[13px] tabular-nums text-[#6b7280]">
-              {formatMytDate(selected.startAt)} · {formatMytTimeRange(selected.startAt, selected.endAt)}
-              {selected.subtitle ? ` · ${selected.subtitle}` : ""}
-            </p>
-            <p className="text-[12px] text-[#9ca3af]">{KIND_STYLE[selected.kind].label}</p>
-          </div>
-          {selected.href ? (
-            <Link href={selected.href} className="text-sm font-semibold text-[#1d4ed8] hover:underline">
-              Open
-            </Link>
-          ) : null}
-          <button type="button" onClick={() => setSelected(null)} aria-label="Close details" className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#f3f4f6]">
-            <X className="h-4 w-4 text-[#6b7280]" />
-          </button>
-        </div>
-      ) : null}
+      <div
+        aria-live="polite"
+        className={cn(
+          "mt-3 flex min-h-[64px] flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border p-3.5 transition-colors",
+          shown ? "border-[#e5e7eb] bg-white shadow-[0_8px_24px_rgba(0,0,0,0.06)]" : "border-dashed border-[#e5e7eb] bg-[#fafafa]"
+        )}
+      >
+        {shown ? (
+          <>
+            <div className="flex min-w-[200px] flex-1 items-start gap-3">
+            <span className={cn("mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full", KIND_STYLE[shown.kind].dot)} aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="line-clamp-2 break-words text-sm font-semibold text-[#111827]" title={shown.title}>{shown.title}</p>
+              <p className="text-[13px] tabular-nums text-[#6b7280]">
+                {formatMytDate(shown.startAt)} · {formatMytTimeRange(shown.startAt, shown.endAt)}
+                {shown.subtitle ? ` · ${shown.subtitle}` : ""}
+              </p>
+              <p className="text-[12px] text-[#9ca3af]">
+                {KIND_STYLE[shown.kind].label}
+                {selected?.id === shown.id ? " · pinned" : " · click to pin"}
+              </p>
+            </div>
+            </div>
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+            {shown.href ? (
+              <Link href={shown.href} className="inline-flex min-h-[36px] shrink-0 items-center rounded-full border border-[#e5e7eb] px-3 text-sm font-semibold text-[#1d4ed8] hover:border-[#1d4ed8]">
+                Open
+              </Link>
+            ) : null}
+            {selected?.id === shown.id ? (
+              <button type="button" onClick={() => setSelected(null)} aria-label="Unpin shift details" className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-[#f3f4f6]">
+                <X className="h-4 w-4 text-[#6b7280]" />
+              </button>
+            ) : null}
+            </div>
+          </>
+        ) : (
+          <p className="text-[13px] text-[#9ca3af]">
+            {placed.length ? "Hover or tap a shift bar to see its details." : "No shifts in the next two weeks."}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
