@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 MYT  
-**Current Sprint / Phase:** P2 notifications + employer nav (`feature/p2-notifications`, branched from `main` @ `e62c74f`). All P2 P0 requirements code-complete.  
+**Last updated:** 2026-12-05 10:53 MYT  
+**Current Sprint / Phase:** P1 Schema & Auth Support for `FR-08.8` & `FR-07.10/11` (`feat/p1-passport-sections-review-moderation-schema` → `main`)  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -13,12 +13,12 @@
 | P1-M3: JomParttime Bot | P1 / Antigravity | `main` (merged from `feature/p1-bot-capture`) | Merged to `main` | `capture.service.ts`, `/api/captures/*`, `/api/ai/{job-extraction,change-detection}`, `/bot` UI (EN/BM/Manglish/ZH + conflict & diff cards) |
 | P1-M4: Unified Calendar & Conflict Engine | P1 / Antigravity | `main` (merged from `feature/p1-calendar`) | Merged to `main` | `calendar-math.ts`, `calendar.service.ts`, `/api/calendar/{,check-conflict,export}`, `/calendar` UI, 6/6 unit tests |
 | P1-M5: Live Camera Attendance & Watermark | P1 / Antigravity | `main` (merged from `feature/p1-attendance`) | Completed & Merged to `main` | Compulsory `getUserMedia` camera (no gallery fallback), `sharp`+SVG watermark + SHA-256, `/api/attendance/[id]/*` (unified `[id]` slug), `/attendance*`, `/employer/jobs/[id]/attendance`, 5/5 unit tests |
-| P2-T1: Global Layout & Landing Page | P2 / Claude Code | `feature/p2-layout` | Completed (awaiting merge to `main`) | Public landing `/`, role-aware `(dashboard)` shell (top nav + mobile tab bar + user menu/sign-out), minimal `/dashboard` home |
-| P2-T2: Job Marketplace & Applicants | P2 | `feature/p2-marketplace` | Completed (awaiting merge; merge `feature/p2-layout` first) | Employer profile, job CRUD, marketplace + filters, apply with conflict check, applicant review (Accept/Reject, wa.me, ComCard, Passport), worker applications tracker; 16 unit tests |
-| P2-T3: Bidirectional Reviews | P2 | `feature/p2-reviews` | Completed (awaiting merge; merge `feature/p2-marketplace` first) | `review.service.ts`, `/api/reviews*`, `/reviews` (To review / Given / Received + modal), review links on applicant and application cards; 10 unit tests |
-| P2 Visual UI (data visualisation pass) | P2 | `feature/p2-visual-ui` | Completed (awaiting merge; contains all P2 branches) | `frontend/components/viz/*` (ring gauge, h-bar list, segment bar, lifecycle stepper, column chart, 14-day shift timeline, experience network) wired into dashboards, passport, applications, job cards, reviews; 7 unit tests |
-| P2 Notifications & Employer Nav | P2 | `feature/p2-notifications` | Completed (awaiting merge) | Derived in-app notification bell (FR-10.1–10.4, FR-03.9), `GET /api/notifications`; employer nav gains Applications + Attendance as `/employer/jobs?view=…`; TC-40 verified |
-| P2-T4: Public Work Passport & Dashboards | P2 | `feature/p2-passport` | Completed (awaiting merge; merge `feature/p2-reviews` first) | `passport.service.ts`, `/api/passport/{me,settings,public/[token]}`, `/passport` (visibility + copy link + completion), public `/passport/public/[token]`, role dashboards on `/dashboard`; 6 unit tests |
+| P2-T1: Global Layout & Landing Page | P2 / Claude Code | `main` (merged from `feature/p2-layout`) | Merged to `main` | Public landing `/`, role-aware `(dashboard)` shell (top nav + mobile tab bar + user menu/sign-out), minimal `/dashboard` home |
+| P2-T2: Job Marketplace & Applicants | P2 | `main` (merged from `feature/p2-marketplace`) | Merged to `main` | Employer profile, job CRUD, marketplace + filters, apply with conflict check, applicant review (Accept/Reject, wa.me, ComCard, Passport), worker applications tracker; 16 unit tests |
+| P2-T3: Bidirectional Reviews | P2 | `main` (merged from `feature/p2-reviews`) | Merged to `main` | `review.service.ts`, `/api/reviews*`, `/reviews` (To review / Given / Received + modal), review links on applicant and application cards; 10 unit tests |
+| P2 Visual UI (data visualisation pass) | P2 | `main` (merged from `feature/p2-visual-ui`) | Merged to `main` | `frontend/components/viz/*` (ring gauge, h-bar list, segment bar, lifecycle stepper, column chart, 14-day shift timeline, experience network) wired into dashboards, passport, applications, job cards, reviews; 7 unit tests |
+| P2 Notifications & Employer Nav | P2 | `main` (merged from `feature/p2-notifications`) | Merged to `main` | Derived in-app notification bell (FR-10.1–10.4, FR-03.9), `GET /api/notifications`; employer nav gains Applications + Attendance as `/employer/jobs?view=…`; TC-40 verified |
+| P2-T4: Public Work Passport & Dashboards | P2 | `main` (merged from `feature/p2-passport`) | Merged to `main` | `passport.service.ts`, `/api/passport/{me,settings,public/[token]}`, `/passport` (visibility + copy link + completion), public `/passport/public/[token]`, role dashboards on `/dashboard`; 6 unit tests |
 
 ## 2. Implemented Features
 - Initialized Next.js App Router Modular Monolith (`next@16.5.0`, React 19, TypeScript `strict: true`, Tailwind CSS v4, ESLint).
@@ -44,6 +44,10 @@
 - **Supabase Dashboard:** Ensure email confirmation is disabled for MVP and private Storage buckets `comcards` and `attendance` are created.
 
 ## 5. API, Schema & Environment Changes
+- **Passport Section Visibility & Review Moderation Schema/Auth (`FR-08.8`, `FR-07.10/11`, P1):**
+  - `prisma/schema.prisma`: Added `passportShowSkills`, `passportShowReviews`, `passportShowHistory` (`Boolean @default(true)`) on `WorkerProfile`; added `ReviewModerationStatus` enum (`NONE`, `PENDING`, `UPHELD`, `REMOVED`); added `reportedAt`, `reportedByUserId`, `reportReason`, `moderationStatus`, `moderatedAt`, `moderatedByUserId`, `moderationNote`, and `@@index([moderationStatus])` on `Review`; deployed migration `20261205105300_add_passport_sections_and_review_moderation`.
+  - `backend/auth/session.ts`: Exported `isModerator(user)` and `requireModerator()` reading `MODERATOR_EMAILS`.
+  - `.env.example`: Documented `MODERATOR_EMAILS=employer@jomparttime.my`.
 - **Notifications & employer nav (P2, `feature/p2-notifications`):**
   - **New route (P2-authored):** `GET /api/notifications` (any signed-in role) → `{ generatedAt, items: NotificationItem[] }`, newest first, max 30, last 30 days. Derived on read; **no schema change, no new table, no new env var**.
   - **New shared file (P2-authored, in P1-owned `shared/`):** `shared/validations/notification.ts` (`NotificationItem`, `NotificationFeedDto`, kinds/tones). P1 please acknowledge.
@@ -115,6 +119,14 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 10:53 MYT — P1 / Antigravity — Schema & Auth Support for `FR-08.8` & `FR-07.10/11`
+- **Branch:** `feat/p1-passport-sections-review-moderation-schema` → `main`
+- **Implemented:** Added `passportShowSkills`, `passportShowReviews`, `passportShowHistory` to `WorkerProfile`, `ReviewModerationStatus` enum and reporting/moderation fields + index to `Review`; deployed migration `20261205105300_add_passport_sections_and_review_moderation`; exported `isModerator` and `requireModerator` in `backend/auth/session.ts`; documented `MODERATOR_EMAILS` in `.env.example`; updated `team_log.md` §1 status table for merged P2 modules.
+- **Files Created:** `prisma/migrations/20261205105300_add_passport_sections_and_review_moderation/migration.sql`.
+- **Files Modified:** `prisma/schema.prisma`, `backend/auth/session.ts`, `.env.example`, `team_log.md`.
+- **API / Schema / Env Changes:** Added `WorkerProfile` passport section visibility booleans, `ReviewModerationStatus` + `Review` moderation fields, `isModerator`/`requireModerator` auth helpers, and `MODERATOR_EMAILS` env var.
+- **Validation:** `npm test` (72/72 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-05 MYT — P2 — Notifications, employer Applications/Attendance nav, TC-40
 - **Branch:** `feature/p2-notifications` (from `main` @ `e62c74f`)
