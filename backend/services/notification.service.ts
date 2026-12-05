@@ -49,7 +49,7 @@ async function workerNotifications(user: CurrentUser, now: Date): Promise<Notifi
   if (!worker) throw new AuthError("PROFILE_REQUIRED", "Worker profile not found.", 403);
   const since = new Date(now.getTime() - FEED_WINDOW);
 
-  const [decided, upcoming, attendance, reviews, calendar] = await Promise.all([
+  const [decided, upcoming, attendance, reviews, calendar, cancelRequests] = await Promise.all([
     prisma.application.findMany({
       where: { workerId: worker.id, status: { in: ["ACCEPTED", "REJECTED"] }, updatedAt: { gte: since } },
       select: {
@@ -94,6 +94,20 @@ async function workerNotifications(user: CurrentUser, now: Date): Promise<Notifi
       },
     }),
     getUnifiedWorkerCalendar(user.id, { from: now }),
+    prisma.application.findMany({
+      where: {
+        workerId: worker.id,
+        status: "ACCEPTED",
+        cancelRequestStatus: "PENDING",
+        cancelRequestedBy: "EMPLOYER",
+      },
+      select: {
+        id: true,
+        cancelRequestedAt: true,
+        cancelRequestReason: true,
+        job: { select: { title: true, employer: { select: { companyName: true } } } },
+      },
+    }),
   ]);
 
   const items: NotificationItem[] = [];
@@ -184,6 +198,18 @@ async function workerNotifications(user: CurrentUser, now: Date): Promise<Notifi
     });
   }
 
+  for (const req of cancelRequests) {
+    items.push({
+      id: `cancel-req:${req.id}:${req.cancelRequestedAt?.toISOString() ?? ""}`,
+      kind: "APPLICATION_WITHDRAWN",
+      tone: "pending",
+      title: `Cancellation requested for ${req.job.title}`,
+      body: `${req.job.employer.companyName} requested to cancel: "${req.cancelRequestReason ?? ""}". Approve or decline.`,
+      at: (req.cancelRequestedAt ?? now).toISOString(),
+      href: "/applications",
+    });
+  }
+
   return items;
 }
 
@@ -192,7 +218,7 @@ async function employerNotifications(user: CurrentUser, now: Date): Promise<Noti
   if (!employer) throw new AuthError("PROFILE_REQUIRED", "Employer profile not found.", 403);
   const since = new Date(now.getTime() - FEED_WINDOW);
 
-  const [applications, awaiting, reviews] = await Promise.all([
+  const [applications, awaiting, reviews, cancelRequests] = await Promise.all([
     prisma.application.findMany({
       where: {
         job: { employerId: employer.id },
@@ -231,6 +257,21 @@ async function employerNotifications(user: CurrentUser, now: Date): Promise<Noti
         rating: true,
         createdAt: true,
         application: { select: { job: { select: { title: true } } } },
+      },
+    }),
+    prisma.application.findMany({
+      where: {
+        job: { employerId: employer.id },
+        status: "ACCEPTED",
+        cancelRequestStatus: "PENDING",
+        cancelRequestedBy: "WORKER",
+      },
+      select: {
+        id: true,
+        cancelRequestedAt: true,
+        cancelRequestReason: true,
+        worker: { select: { user: { select: { fullName: true } } } },
+        job: { select: { id: true, title: true } },
       },
     }),
   ]);
@@ -274,6 +315,18 @@ async function employerNotifications(user: CurrentUser, now: Date): Promise<Noti
       body: `For ${review.application.job.title}.`,
       at: review.createdAt.toISOString(),
       href: "/reviews",
+    });
+  }
+
+  for (const req of cancelRequests) {
+    items.push({
+      id: `cancel-req:${req.id}:${req.cancelRequestedAt?.toISOString() ?? ""}`,
+      kind: "APPLICATION_WITHDRAWN",
+      tone: "pending",
+      title: `${req.worker.user.fullName} requested cancellation for ${req.job.title}`,
+      body: `Reason: "${req.cancelRequestReason ?? ""}". Approve or decline.`,
+      at: (req.cancelRequestedAt ?? now).toISOString(),
+      href: `/employer/jobs/${req.job.id}`,
     });
   }
 

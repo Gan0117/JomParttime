@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 19:15 MYT  
-**Current Sprint / Phase:** Marketplace/Bot Filters & Profile Avatar Upload (`feat/filters-and-avatar-upload` → `main`)  
+**Last updated:** 2026-12-05 19:18 MYT  
+**Current Sprint / Phase:** Mutual Commitment Cancellation Request & Approval (`feat/mutual-cancellation-approval` → `main`)  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -128,6 +128,18 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 19:18 MYT — P1 / Antigravity — Mutual Commitment Cancellation Request & Approval (`feat/mutual-cancellation-approval`)
+- **Branch:** `feat/mutual-cancellation-approval` → `main`
+- **Implemented:**
+  - `prisma/schema.prisma` + migration `20261205191700_add_application_cancel_request`: Added `cancelRequestedBy`, `cancelRequestReason`, `cancelRequestedAt`, `cancelRequestStatus` to `Application`.
+  - `shared/lib/job-rules.ts`, `shared/validations/job.ts`, `backend/services/job.service.ts`, `app/api/applications/[id]/cancel-request/route.ts`: Blocked unilateral `WITHDRAWN`/`REJECTED` on `ACCEPTED` shifts (`409 CANCELLATION_APPROVAL_REQUIRED`); added `POST` & `PATCH /api/applications/[id]/cancel-request` with strict counterparty-only approval (`403 FORBIDDEN` on self-approval), releasing the shift cleanly (`WITHDRAWN` or `REJECTED`) on `APPROVE` or keeping `ACCEPTED` on `REJECT` with zero automated FFK penalties.
+  - `backend/services/notification.service.ts`: Surfaced `PENDING` cancellation requests in the counterparty's `NotificationBell`.
+  - `ApplicationsList.tsx` & `ApplicantCard.tsx`: Added `Request Cancellation` dialog, amber `Cancellation Requested` badge, and counterparty `Approve Cancellation` / `Decline Request` buttons.
+  - `tests/job-rules.test.ts`: Added unit tests for blocking unilateral cancel on `ACCEPTED`, counterparty-only approval, and `APPROVE`/`REJECT` transitions.
+- **Files Created:** `prisma/migrations/20261205191700_add_application_cancel_request/migration.sql`, `app/api/applications/[id]/cancel-request/route.ts`.
+- **Files Modified:** `prisma/schema.prisma`, `shared/lib/job-rules.ts`, `shared/validations/job.ts`, `backend/services/job.service.ts`, `backend/services/notification.service.ts`, `frontend/components/marketplace/ApplicationsList.tsx`, `frontend/components/marketplace/ApplicantCard.tsx`, `tests/job-rules.test.ts`, `team_log.md`.
+- **Validation:** `npm test` (85/85 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-05 19:15 MYT — P1 / Antigravity — Marketplace/Bot Filters & Profile Avatar Upload (`feat/filters-and-avatar-upload`)
 - **Branch:** `feat/filters-and-avatar-upload` → `main`

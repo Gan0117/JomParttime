@@ -3,11 +3,14 @@ import { describe, it } from "node:test";
 import {
   buildWhatsAppUrl,
   canEmployerDecide,
+  canRequestCancellation,
+  canRespondToCancelRequest,
   canTransitionJobStatus,
   canWorkerWithdraw,
   getApplyBlockReason,
   getMytDayRange,
   normalizeMalaysianPhone,
+  resolveCancellationDecision,
 } from "@/shared/lib/job-rules";
 import {
   createJobSchema,
@@ -50,24 +53,50 @@ describe("Apply eligibility (FR-03 / §21)", () => {
   });
 });
 
-describe("Application decisions", () => {
-  it("lets workers withdraw pending, or accepted before check-in only", () => {
+describe("Application decisions & mutual cancellation", () => {
+  it("lets workers withdraw pending directly, and blocks unilateral withdrawal on accepted shifts", () => {
     assert.equal(canWorkerWithdraw("PENDING", null), true);
-    assert.equal(canWorkerWithdraw("ACCEPTED", "NOT_STARTED"), true);
+    assert.equal(canWorkerWithdraw("ACCEPTED", "NOT_STARTED"), false);
     assert.equal(canWorkerWithdraw("ACCEPTED", "CHECKED_IN"), false);
     assert.equal(canWorkerWithdraw("REJECTED", null), false);
   });
 
-  it("lets employers accept/reject pending and blocks deciding on withdrawn", () => {
+  it("lets employers accept/reject pending and blocks deciding on withdrawn or unilaterally unselecting accepted", () => {
     assert.equal(canEmployerDecide("PENDING", "ACCEPTED", null), true);
     assert.equal(canEmployerDecide("PENDING", "REJECTED", null), true);
     assert.equal(canEmployerDecide("WITHDRAWN", "ACCEPTED", null), false);
     assert.equal(canEmployerDecide("ACCEPTED", "ACCEPTED", null), false);
+    assert.equal(canEmployerDecide("ACCEPTED", "REJECTED", "NOT_STARTED"), false);
+    assert.equal(canEmployerDecide("ACCEPTED", "REJECTED", "CHECKED_OUT"), false);
   });
 
-  it("blocks unselecting a worker once attendance has started", () => {
-    assert.equal(canEmployerDecide("ACCEPTED", "REJECTED", "NOT_STARTED"), true);
-    assert.equal(canEmployerDecide("ACCEPTED", "REJECTED", "CHECKED_OUT"), false);
+  it("allows requesting cancellation only on ACCEPTED shifts before check-in with no pending request", () => {
+    assert.equal(canRequestCancellation("ACCEPTED", null, null), true);
+    assert.equal(canRequestCancellation("ACCEPTED", "NOT_STARTED", "REJECTED"), true);
+    assert.equal(canRequestCancellation("ACCEPTED", "NOT_STARTED", "PENDING"), false);
+    assert.equal(canRequestCancellation("ACCEPTED", "CHECKED_IN", null), false);
+    assert.equal(canRequestCancellation("PENDING", null, null), false);
+  });
+
+  it("enforces strict counterparty-only approval/rejection and resolves final statuses cleanly", () => {
+    assert.equal(canRespondToCancelRequest("EMPLOYER", "WORKER", "PENDING"), true);
+    assert.equal(canRespondToCancelRequest("WORKER", "WORKER", "PENDING"), false);
+    assert.equal(canRespondToCancelRequest("WORKER", "EMPLOYER", "PENDING"), true);
+    assert.equal(canRespondToCancelRequest("EMPLOYER", "EMPLOYER", "PENDING"), false);
+    assert.equal(canRespondToCancelRequest("EMPLOYER", "WORKER", "APPROVED"), false);
+
+    assert.deepEqual(resolveCancellationDecision("WORKER", "APPROVE"), {
+      cancelRequestStatus: "APPROVED",
+      nextApplicationStatus: "WITHDRAWN",
+    });
+    assert.deepEqual(resolveCancellationDecision("EMPLOYER", "APPROVE"), {
+      cancelRequestStatus: "APPROVED",
+      nextApplicationStatus: "REJECTED",
+    });
+    assert.deepEqual(resolveCancellationDecision("WORKER", "REJECT"), {
+      cancelRequestStatus: "REJECTED",
+      nextApplicationStatus: "ACCEPTED",
+    });
   });
 });
 
