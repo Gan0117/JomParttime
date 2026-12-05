@@ -2,7 +2,15 @@ import { StarRating } from "@/frontend/components/reviews/StarRating";
 import { formatMytDate } from "@/frontend/components/marketplace/format";
 import type { ReviewDto } from "@/shared/validations/review";
 
-export function ReviewCard({ review, showCounterpart = true }: { review: ReviewDto; showCounterpart?: boolean }) {
+export function ReviewCard({
+  review,
+  showCounterpart = true,
+  actionSlot,
+}: {
+  review: ReviewDto;
+  showCounterpart?: boolean;
+  actionSlot?: React.ReactNode;
+}) {
   return (
     <article className="rounded-2xl border border-[#e5e7eb] bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -14,6 +22,7 @@ export function ReviewCard({ review, showCounterpart = true }: { review: ReviewD
             {formatMytDate(review.shiftDate)}
           </p>
         </div>
+        {actionSlot ? <div className="shrink-0">{actionSlot}</div> : null}
       </div>
       {review.tags.length ? (
         <div className="mt-3 flex flex-wrap gap-1.5">

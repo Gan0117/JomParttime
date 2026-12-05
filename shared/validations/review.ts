@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { findInvalidTags, type ReviewDirectionValue } from "@/shared/lib/review-rules";
+import {
+  findInvalidTags,
+  type ReviewDirectionValue,
+  type ReviewModerationStatusValue,
+} from "@/shared/lib/review-rules";
 
 /**
  * Review validation schemas & DTOs (P2-T3).
@@ -43,6 +47,27 @@ export const submitReviewSchema = z
 
 export type SubmitReviewInput = z.infer<typeof submitReviewSchema>;
 
+export const reportReviewSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(5, "Please provide at least 5 characters explaining the report.")
+    .max(300, "Report reason must be at most 300 characters."),
+});
+
+export type ReportReviewInput = z.infer<typeof reportReviewSchema>;
+
+export const moderateReviewSchema = z.object({
+  decision: z.enum(["UPHELD", "REMOVED"]),
+  note: z
+    .string()
+    .trim()
+    .max(300, "Moderation note must be at most 300 characters.")
+    .optional(),
+});
+
+export type ModerateReviewInput = z.infer<typeof moderateReviewSchema>;
+
 export interface ReviewDto {
   id: string;
   direction: ReviewDirectionValue;
@@ -54,6 +79,24 @@ export interface ReviewDto {
   shiftDate: string;
   /** Company for worker-received reviews; worker first name for employer-received reviews. */
   counterpartName: string;
+  moderationStatus: ReviewModerationStatusValue;
+  reportedAt: string | null;
+  reportReason: string | null;
+}
+
+export interface ModerationReviewItemDto {
+  id: string;
+  direction: ReviewDirectionValue;
+  rating: number;
+  tags: string[];
+  comment: string | null;
+  jobTitle: string;
+  shiftDate: string;
+  authorName: string;
+  targetName: string;
+  reportedAt: string;
+  reportReason: string;
+  moderationStatus: ReviewModerationStatusValue;
 }
 
 export type ReviewBlockReason =
@@ -89,4 +132,5 @@ export interface ReviewInboxDto {
   tasks: ReviewTaskDto[];
   received: ReviewDto[];
   summary: { toReview: number; given: number; received: number; averageReceived: number | null };
+  isModerator: boolean;
 }
