@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { ArrowLeft, Camera, ExternalLink, Loader2, Pencil, Users } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, ApiClientError } from "@/frontend/lib/api-client";
@@ -40,12 +40,18 @@ function actionsFor(status: EmployerJobDto["status"], hasApplicants: boolean): A
 
 export function EmployerJobManager({ job, applicants }: { job: EmployerJobDto; applicants: ApplicantDto[] }) {
   const router = useRouter();
+  const [localJob, setLocalJob] = useState(job);
+  const [localApplicants, setLocalApplicants] = useState(applicants);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 
   async function run(action: Action) {
     if (action.confirm && !window.confirm(action.confirm)) return;
+    const prevJob = localJob;
     setBusy(action.label);
+    if (action.status) {
+      setLocalJob((curr) => ({ ...curr, status: action.status! }));
+    }
     try {
       if (action.remove) {
         await apiClient(`/api/jobs/${job.id}`, { method: "DELETE" });
@@ -55,19 +61,20 @@ export function EmployerJobManager({ job, applicants }: { job: EmployerJobDto; a
       }
       await apiClient(`/api/jobs/${job.id}`, { method: "PUT", body: JSON.stringify({ status: action.status }) });
       toast.success(`Job ${action.status === "OPEN" ? "is now open" : action.status === "CLOSED" ? "closed" : "cancelled"}.`);
-      router.refresh();
+      startTransition(() => router.refresh());
     } catch (error) {
+      setLocalJob(prevJob);
       toast.error(error instanceof ApiClientError ? error.message : "Unable to update job.");
     } finally {
       setBusy(null);
     }
   }
 
-  const actions = actionsFor(job.status, applicants.length > 0);
-  const pending = applicants.filter((a) => a.status === "PENDING");
-  const accepted = applicants.filter((a) => a.status === "ACCEPTED");
-  const others = applicants.filter((a) => a.status === "REJECTED" || a.status === "WITHDRAWN");
-  const jobClosed = job.status === "CANCELLED";
+  const actions = actionsFor(localJob.status, localApplicants.length > 0);
+  const pending = localApplicants.filter((a) => a.status === "PENDING");
+  const accepted = localApplicants.filter((a) => a.status === "ACCEPTED");
+  const others = localApplicants.filter((a) => a.status === "REJECTED" || a.status === "WITHDRAWN");
+  const jobClosed = localJob.status === "CANCELLED";
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
@@ -79,21 +86,21 @@ export function EmployerJobManager({ job, applicants }: { job: EmployerJobDto; a
       <section className="mt-2 rounded-[20px] border border-[#e5e7eb] p-4 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <StatusPill status={job.status} />
-            <h1 className="mt-2 font-heading text-2xl font-bold tracking-[-0.02em] text-[#09090b]">{job.title}</h1>
+            <StatusPill status={localJob.status} />
+            <h1 className="mt-2 font-heading text-2xl font-bold tracking-[-0.02em] text-[#09090b]">{localJob.title}</h1>
             <p className="mt-1 text-sm tabular-nums text-[#374151]">
-              {formatMytDate(job.startAt)} · {formatMytTimeRange(job.startAt, job.endAt)} · {formatPay(job.hourlyRate, job.totalPayment)}
+              {formatMytDate(localJob.startAt)} · {formatMytTimeRange(localJob.startAt, localJob.endAt)} · {formatPay(localJob.hourlyRate, localJob.totalPayment)}
             </p>
-            <p className="text-sm text-[#6b7280]">{job.venue}</p>
+            <p className="text-sm text-[#6b7280]">{localJob.venue}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {job.status === "OPEN" ? (
-              <Link href={`/marketplace/${job.id}`} className="inline-flex h-[38px] items-center gap-1.5 rounded-full border border-[#e5e7eb] px-4 text-sm font-medium text-[#111827] hover:bg-[#f3f4f6]">
+            {localJob.status === "OPEN" ? (
+              <Link href={`/marketplace/${localJob.id}`} className="inline-flex h-[38px] items-center gap-1.5 rounded-full border border-[#e5e7eb] px-4 text-sm font-medium text-[#111827] hover:bg-[#f3f4f6]">
                 <ExternalLink className="h-4 w-4" />
                 View listing
               </Link>
             ) : null}
-            {job.status !== "CANCELLED" && !editing ? (
+            {localJob.status !== "CANCELLED" && !editing ? (
               <button type="button" onClick={() => setEditing(true)} className="inline-flex h-[38px] items-center gap-1.5 rounded-full border border-[#e5e7eb] px-4 text-sm font-medium text-[#111827] hover:bg-[#f3f4f6]">
                 <Pencil className="h-4 w-4" />
                 Edit details
@@ -166,7 +173,18 @@ export function EmployerJobManager({ job, applicants }: { job: EmployerJobDto; a
                   <h3 className="mb-2 text-sm font-semibold text-[#374151]">{title as string}</h3>
                   <ul className="space-y-3">
                     {(list as ApplicantDto[]).map((applicant) => (
-                      <ApplicantCard key={applicant.applicationId} applicant={applicant} jobClosed={jobClosed} />
+                      <ApplicantCard
+                        key={applicant.applicationId}
+                        applicant={applicant}
+                        jobClosed={jobClosed}
+                        onStatusChange={(appId, nextStatus) =>
+                          setLocalApplicants((prev) =>
+                            prev.map((a) =>
+                              a.applicationId === appId ? { ...a, status: nextStatus } : a
+                            )
+                          )
+                        }
+                      />
                     ))}
                   </ul>
                 </div>

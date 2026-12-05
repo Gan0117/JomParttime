@@ -216,10 +216,16 @@ export async function applyToJob(
   acknowledgeConflict: boolean
 ): Promise<{ applicationId: string; status: "PENDING" }> {
   const worker = assertWorkerProfile(user);
-  const job = await prisma.job.findUnique({
-    where: { id: jobId },
-    select: { id: true, status: true, startAt: true, endAt: true },
-  });
+  const [job, existing] = await Promise.all([
+    prisma.job.findUnique({
+      where: { id: jobId },
+      select: { id: true, status: true, startAt: true, endAt: true },
+    }),
+    prisma.application.findUnique({
+      where: { jobId_workerId: { jobId, workerId: worker.id } },
+      select: { id: true, status: true },
+    }),
+  ]);
   if (!job || job.status === "DRAFT" || job.status === "CANCELLED") {
     throw new AuthError("NOT_FOUND", "Job not found.", 404);
   }
@@ -232,17 +238,15 @@ export async function applyToJob(
     throw new AuthError("JOB_STARTED", "This shift has already started.", 409);
   }
 
-  const existing = await prisma.application.findUnique({
-    where: { jobId_workerId: { jobId, workerId: worker.id } },
-    select: { id: true, status: true },
-  });
   if (existing && existing.status !== "WITHDRAWN") {
     throw new AuthError("ALREADY_APPLIED", "You have already applied for this job.", 409);
   }
 
-  const { conflicts } = await detectConflicts(worker.id, job.startAt, job.endAt, job.id);
-  if (conflicts.length && !acknowledgeConflict) {
-    throw new AuthError("CONFLICT_UNACKNOWLEDGED", conflictMessage(conflicts), 409);
+  if (!acknowledgeConflict) {
+    const { conflicts } = await detectConflicts(worker.id, job.startAt, job.endAt, job.id);
+    if (conflicts.length) {
+      throw new AuthError("CONFLICT_UNACKNOWLEDGED", conflictMessage(conflicts), 409);
+    }
   }
 
   try {
@@ -523,9 +527,12 @@ export async function updateApplicationStatus(
 ): Promise<{ applicationId: string; status: string }> {
   const application = await prisma.application.findUnique({
     where: { id: applicationId },
-    include: {
+    select: {
+      id: true,
+      status: true,
+      workerId: true,
       job: { select: { id: true, employerId: true, status: true, startAt: true, endAt: true } },
-      attendance: { select: { id: true, status: true } },
+      attendance: { select: { status: true } },
     },
   });
   if (!application) throw new AuthError("NOT_FOUND", "Application not found.", 404);

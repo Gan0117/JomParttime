@@ -77,16 +77,16 @@ export function ReviewsWorkspace({
           />
         </div>
         <div>
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#9ca3af]">Top endorsements</p>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">Top endorsements</p>
           {topTags.length ? (
             <HBarList ariaLabel="Most frequent endorsements received" rows={topTags.map((t) => ({ label: t.tag, value: t.count, display: `×${t.count}` }))} />
           ) : (
-            <p className="text-[13px] text-[#9ca3af]">Endorsement tags you receive will rank here.</p>
+            <p className="text-[13px] text-[#6b7280]">Endorsement tags you receive will rank here.</p>
           )}
         </div>
       </section>
 
-      <div role="tablist" className="mt-6 flex gap-1 overflow-x-auto">
+      <div role="tablist" className="mt-6 flex flex-wrap gap-1.5">
         {tabs.map((item) => (
           <button
             key={item.key}
@@ -99,7 +99,7 @@ export function ReviewsWorkspace({
           >
             {item.label}
             {typeof item.count === "number" ? (
-              <span className={`tabular-nums ${tab === item.key ? "text-white/70" : "text-[#9ca3af]"}`}>{item.count}</span>
+              <span className={`tabular-nums ${tab === item.key ? "text-[#d4d4d8]" : "text-[#6b7280]"}`}>{item.count}</span>
             ) : null}
           </button>
         ))}

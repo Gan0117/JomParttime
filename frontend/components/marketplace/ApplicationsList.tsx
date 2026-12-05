@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { Briefcase, Camera, Loader2, Star } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, ApiClientError } from "@/frontend/lib/api-client";
@@ -23,39 +23,45 @@ const TABS = [
 
 export function ApplicationsList({ applications }: { applications: WorkerApplicationDto[] }) {
   const router = useRouter();
+  const [localApps, setLocalApps] = useState(applications);
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("ALL");
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const visible = tab === "ALL" ? applications : applications.filter((app) => app.status === tab);
+  const visible = tab === "ALL" ? localApps : localApps.filter((app) => app.status === tab);
 
   async function withdraw(id: string) {
     if (!window.confirm("Withdraw this application? The employer will see it as withdrawn.")) return;
+    const prevApps = localApps;
     setBusyId(id);
+    setLocalApps((prev) =>
+      prev.map((app) => (app.id === id ? { ...app, status: "WITHDRAWN", canWithdraw: false } : app))
+    );
     try {
       await apiClient(`/api/applications/${id}/status`, {
         method: "PATCH",
         body: JSON.stringify({ status: "WITHDRAWN" }),
       });
       toast.success("Application withdrawn.");
-      router.refresh();
+      startTransition(() => router.refresh());
     } catch (error) {
+      setLocalApps(prevApps);
       toast.error(error instanceof ApiClientError ? error.message : "Unable to withdraw right now.");
     } finally {
       setBusyId(null);
     }
   }
 
-  const countOf = (status: string) => applications.filter((app) => app.status === status).length;
+  const countOf = (status: string) => localApps.filter((app) => app.status === status).length;
 
   return (
     <div>
-      {applications.length ? (
+      {localApps.length ? (
         <section className="mb-5 rounded-2xl border border-[#e5e7eb] p-4 sm:p-5">
           <div className="mb-3 flex items-baseline justify-between">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">Your applications at a glance</p>
             <p className="text-[13px] text-[#6b7280]">
               <span className="font-heading text-lg font-bold tabular-nums text-[#09090b]">
-                {applications.length ? Math.round((countOf("ACCEPTED") / applications.length) * 100) : 0}%
+                {localApps.length ? Math.round((countOf("ACCEPTED") / localApps.length) * 100) : 0}%
               </span>{" "}
               selected
             </p>
@@ -74,7 +80,7 @@ export function ApplicationsList({ applications }: { applications: WorkerApplica
       <div role="tablist" className="flex flex-wrap gap-1.5 pb-1">
         {TABS.map((item) => {
           const count =
-            item.key === "ALL" ? applications.length : applications.filter((app) => app.status === item.key).length;
+            item.key === "ALL" ? localApps.length : localApps.filter((app) => app.status === item.key).length;
           const active = tab === item.key;
           return (
             <button

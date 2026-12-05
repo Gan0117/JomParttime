@@ -143,24 +143,24 @@ export function ShiftCalendar({
 
       {/* Summary KPI Strip */}
       <div className="mb-6 grid grid-cols-3 gap-2 sm:gap-4">
-        <div className="rounded-2xl border border-[#e5e7eb] bg-white p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
+        <div className="min-w-0 rounded-2xl border border-[#e5e7eb] bg-white p-3 sm:p-4">
+          <p className="text-[10px] font-semibold uppercase leading-tight tracking-[0.08em] text-[#6b7280] sm:text-[11px]">
             CONFIRMED
           </p>
           <p className="mt-1 font-heading text-2xl font-bold text-[#15803d] tabular-nums">
             {initialSummary.confirmed}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#e5e7eb] bg-white p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
+        <div className="min-w-0 rounded-2xl border border-[#e5e7eb] bg-white p-3 sm:p-4">
+          <p className="text-[10px] font-semibold uppercase leading-tight tracking-[0.08em] text-[#6b7280] sm:text-[11px]">
             PENDING REVIEW
           </p>
           <p className="mt-1 font-heading text-2xl font-bold text-[#b45309] tabular-nums">
             {initialSummary.pending}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#e5e7eb] bg-white p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#6b7280]">
+        <div className="min-w-0 rounded-2xl border border-[#e5e7eb] bg-white p-3 sm:p-4">
+          <p className="text-[10px] font-semibold uppercase leading-tight tracking-[0.08em] text-[#6b7280] sm:text-[11px]">
             CONFLICTS
           </p>
           <p className="mt-1 font-heading text-2xl font-bold text-[#b91c1c] tabular-nums">
@@ -176,25 +176,25 @@ export function ShiftCalendar({
           onValueChange={(v) => setFilter(v as FilterTab)}
           className="w-full sm:w-auto"
         >
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-2xl bg-[#f3f4f6] p-1 sm:inline-flex sm:h-11 sm:w-auto sm:rounded-full">
-            <TabsTrigger value="ALL" className="rounded-full text-xs sm:px-4">
+          <TabsList className="grid !h-auto w-full grid-cols-2 gap-1.5 rounded-2xl bg-[#f3f4f6] p-1.5 sm:inline-flex sm:w-auto sm:rounded-full">
+            <TabsTrigger value="ALL" className="min-h-[38px] rounded-full text-xs sm:px-4">
               All ({initialSummary.total})
             </TabsTrigger>
             <TabsTrigger
               value="CONFIRMED"
-              className="rounded-full text-xs sm:px-4"
+              className="min-h-[38px] rounded-full text-xs sm:px-4"
             >
               Confirmed
             </TabsTrigger>
             <TabsTrigger
               value="PENDING"
-              className="rounded-full text-xs sm:px-4"
+              className="min-h-[38px] rounded-full text-xs sm:px-4"
             >
               Pending
             </TabsTrigger>
             <TabsTrigger
               value="CONFLICTS"
-              className="rounded-full text-xs sm:px-4"
+              className="min-h-[38px] rounded-full text-xs sm:px-4"
             >
               Conflicts
             </TabsTrigger>

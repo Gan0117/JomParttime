@@ -28,7 +28,7 @@ export function AppShell({ user, children }: { user: AppShellUser; children: Rea
       </Suspense>
       <TopNav role={user.role} displayName={user.fullName} subtitle={subtitle} />
       {/* Bottom padding keeps content clear of the 64px mobile tab bar. */}
-      <div className="pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
+      <div className="pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
       <MobileTabBar role={user.role} />
     </div>
   );

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { FileText, IdCard, Loader2, MessageCircle, Star } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, ApiClientError } from "@/frontend/lib/api-client";
@@ -12,22 +12,36 @@ import { formatMytDate } from "@/frontend/components/marketplace/format";
 import { isReviewUnlocked } from "@/shared/lib/review-rules";
 import type { ApplicantDto } from "@/shared/validations/job";
 
-export function ApplicantCard({ applicant, jobClosed }: { applicant: ApplicantDto; jobClosed: boolean }) {
+export function ApplicantCard({
+  applicant,
+  jobClosed,
+  onStatusChange,
+}: {
+  applicant: ApplicantDto;
+  jobClosed: boolean;
+  onStatusChange?: (applicationId: string, nextStatus: "ACCEPTED" | "REJECTED") => void;
+}) {
   const router = useRouter();
+  const [localStatus, setLocalStatus] = useState(applicant.status);
   const [busy, setBusy] = useState<"ACCEPTED" | "REJECTED" | null>(null);
   const { worker } = applicant;
   const shiftStarted = Boolean(applicant.attendanceStatus && applicant.attendanceStatus !== "NOT_STARTED");
 
   async function decide(status: "ACCEPTED" | "REJECTED", acknowledgeConflict = false) {
+    const prevStatus = localStatus;
     setBusy(status);
+    setLocalStatus(status);
+    onStatusChange?.(applicant.applicationId, status);
     try {
       await apiClient(`/api/applications/${applicant.applicationId}/status`, {
         method: "PATCH",
         body: JSON.stringify({ status, acknowledgeConflict }),
       });
       toast.success(status === "ACCEPTED" ? `${worker.fullName} accepted.` : `${worker.fullName} not selected.`);
-      router.refresh();
+      startTransition(() => router.refresh());
     } catch (error) {
+      setLocalStatus(prevStatus);
+      onStatusChange?.(applicant.applicationId, prevStatus as "ACCEPTED" | "REJECTED");
       if (error instanceof ApiClientError && error.code === "CONFLICT_UNACKNOWLEDGED") {
         if (window.confirm(`${error.message}\n\nAccept anyway?`)) {
           setBusy(null);
@@ -41,8 +55,8 @@ export function ApplicantCard({ applicant, jobClosed }: { applicant: ApplicantDt
     }
   }
 
-  const canAccept = !jobClosed && (applicant.status === "PENDING" || applicant.status === "REJECTED");
-  const canReject = !shiftStarted && (applicant.status === "PENDING" || applicant.status === "ACCEPTED");
+  const canAccept = !jobClosed && (localStatus === "PENDING" || localStatus === "REJECTED");
+  const canReject = !shiftStarted && (localStatus === "PENDING" || localStatus === "ACCEPTED");
 
   return (
     <li className="rounded-2xl border border-[#e5e7eb] bg-white p-4 sm:p-5">
@@ -60,7 +74,7 @@ export function ApplicantCard({ applicant, jobClosed }: { applicant: ApplicantDt
           </p>
         </div>
         <div className="flex flex-col items-end gap-1">
-          <StatusPill status={applicant.status} />
+          <StatusPill status={localStatus} />
           {applicant.attendanceStatus && applicant.attendanceStatus !== "NOT_STARTED" ? (
             <StatusPill status={applicant.attendanceStatus} />
           ) : null}
@@ -104,7 +118,7 @@ export function ApplicantCard({ applicant, jobClosed }: { applicant: ApplicantDt
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#e5e7eb] px-4 text-sm font-medium text-[#374151] hover:bg-[#f3f4f6] disabled:text-[#9ca3af]"
           >
             {busy === "REJECTED" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {applicant.status === "ACCEPTED" ? "Unselect" : "Reject"}
+            {localStatus === "ACCEPTED" ? "Unselect" : "Reject"}
           </button>
         ) : null}
         {applicant.attendanceId && isReviewUnlocked(applicant.attendanceStatus) ? (

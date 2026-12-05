@@ -186,13 +186,21 @@ export function ChatCaptureInput({
   }
 
   async function handleBatchConfirm(group: CaptureGroupDto) {
+    const prevCaptures = captures;
+    const idSet = new Set(group.ids);
     setActionCaptureId(group.groupKey);
     setErrorMessage(null);
+    setCaptures((prev) =>
+      prev.map((c) =>
+        idSet.has(c.id) ? { ...c, commitmentStatus: "CONFIRMED" } : c
+      )
+    );
     try {
       const result = await apiClient<{
         captures: JobCaptureDto[];
         conflicts: ScheduleConflictItem[];
         autoDeclined?: Array<{ id: string; title: string }>;
+        autoDeclinedIds?: string[];
       }>("/api/captures/batch", {
         method: "PATCH",
         body: JSON.stringify({
@@ -201,12 +209,20 @@ export function ChatCaptureInput({
         }),
       });
 
-      mergeUpdatedCaptures(result.captures);
-
-      // Refresh full capture list so any auto-declined overlapping shifts update immediately to CANCELLED
-      apiClient<{ captures: JobCaptureDto[] }>("/api/captures")
-        .then((fresh) => setCaptures(fresh.captures))
-        .catch(() => {});
+      const byId = new Map(result.captures.map((c) => [c.id, c]));
+      const declinedSet = new Set(
+        result.autoDeclinedIds ?? result.autoDeclined?.map((d) => d.id) ?? []
+      );
+      setCaptures((prev) =>
+        prev.map((c) => {
+          const updated = byId.get(c.id);
+          if (updated) return updated;
+          if (declinedSet.has(c.id)) {
+            return { ...c, commitmentStatus: "CANCELLED" };
+          }
+          return c;
+        })
+      );
 
       if (result.autoDeclined && result.autoDeclined.length > 0) {
         const declinedTitles = Array.from(
@@ -225,8 +241,12 @@ export function ChatCaptureInput({
         toast.success(msg);
       }
     } catch (error) {
+      setCaptures(prevCaptures);
       if (error instanceof ApiClientError) {
         setErrorMessage(error.message);
+        toast.error(error.message);
+      } else {
+        toast.error("Unable to confirm shift right now.");
       }
     } finally {
       setActionCaptureId(null);
@@ -234,8 +254,15 @@ export function ChatCaptureInput({
   }
 
   async function handleBatchCancel(group: CaptureGroupDto) {
+    const prevCaptures = captures;
+    const idSet = new Set(group.ids);
     setActionCaptureId(group.groupKey);
     setErrorMessage(null);
+    setCaptures((prev) =>
+      prev.map((c) =>
+        idSet.has(c.id) ? { ...c, commitmentStatus: "CANCELLED" } : c
+      )
+    );
     try {
       const result = await apiClient<{ captures: JobCaptureDto[] }>(
         "/api/captures/batch",
@@ -248,15 +275,14 @@ export function ChatCaptureInput({
         }
       );
       mergeUpdatedCaptures(result.captures);
-
-      // Refresh full capture list so any overlapping PENDING_CONFIRMATION shifts flagged CONFLICTED update immediately
-      apiClient<{ captures: JobCaptureDto[] }>("/api/captures")
-        .then((fresh) => setCaptures(fresh.captures))
-        .catch(() => {});
       toast.success("Shift capture cancelled.");
     } catch (error) {
+      setCaptures(prevCaptures);
       if (error instanceof ApiClientError) {
         setErrorMessage(error.message);
+        toast.error(error.message);
+      } else {
+        toast.error("Unable to cancel shift right now.");
       }
     } finally {
       setActionCaptureId(null);

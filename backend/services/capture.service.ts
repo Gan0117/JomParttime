@@ -8,6 +8,7 @@ import {
   extractExternalJobWithIlmu,
   IlmuServiceError,
 } from "@/backend/services/ilmu.service";
+import { hasTimeOverlap } from "@/shared/lib/calendar-math";
 import { expandExtractedJobDates } from "@/shared/lib/capture-dates";
 import { MALAYSIA_TIMEZONE } from "@/shared/constants";
 import {
@@ -764,18 +765,163 @@ export async function batchConfirmCaptures(
   const owned = await getOwnedBatchCaptures(workerId, ids);
   const ownedIds = owned.map((c) => c.id);
 
-  const updatedList: JobCaptureDto[] = [];
-  const allConflicts: ScheduleConflictItem[] = [];
-  const autoDeclinedMap = new Map<string, string>();
-
   for (const item of owned) {
-    const res = await confirmCapture(userId, item.id, undefined, ownedIds);
-    updatedList.push(res.capture);
-    allConflicts.push(...res.conflicts);
-    for (const declined of res.autoDeclined) {
-      autoDeclinedMap.set(declined.id, declined.title);
+    if (!item.startAt || !item.endAt) {
+      throw new AuthError(
+        "VALIDATION_ERROR",
+        "Please enter date, start time, and end time before confirming to your calendar.",
+        400
+      );
+    }
+    if (item.endAt <= item.startAt) {
+      throw new AuthError(
+        "VALIDATION_ERROR",
+        "End time cannot be the same as start time.",
+        400
+      );
     }
   }
+
+  const minStart = new Date(
+    Math.min(...owned.map((item) => item.startAt!.getTime()))
+  );
+  const maxEnd = new Date(
+    Math.max(...owned.map((item) => item.endAt!.getTime()))
+  );
+
+  // Fetch all potentially overlapping shifts ONCE instead of per-day
+  const [acceptedApps, confirmedCaptures, otherPendingCaptures] =
+    await Promise.all([
+      prisma.application.findMany({
+        where: {
+          workerId,
+          status: "ACCEPTED",
+          job: { startAt: { lt: maxEnd }, endAt: { gt: minStart } },
+        },
+        select: {
+          id: true,
+          status: true,
+          job: {
+            select: {
+              id: true,
+              title: true,
+              venue: true,
+              startAt: true,
+              endAt: true,
+            },
+          },
+        },
+      }),
+      prisma.jobCapture.findMany({
+        where: {
+          workerId,
+          commitmentStatus: "CONFIRMED",
+          id: { notIn: ownedIds },
+          startAt: { not: null, lt: maxEnd },
+          endAt: { not: null, gt: minStart },
+        },
+        select: {
+          id: true,
+          jobTitle: true,
+          venue: true,
+          startAt: true,
+          endAt: true,
+          commitmentStatus: true,
+        },
+      }),
+      prisma.jobCapture.findMany({
+        where: {
+          workerId,
+          id: { notIn: ownedIds },
+          commitmentStatus: { in: ["PENDING_CONFIRMATION", "CONFLICTED"] },
+          startAt: { not: null, lt: maxEnd },
+          endAt: { not: null, gt: minStart },
+        },
+        select: {
+          id: true,
+          jobTitle: true,
+          startAt: true,
+          endAt: true,
+        },
+      }),
+    ]);
+
+  const allConflicts: ScheduleConflictItem[] = [];
+  const autoDeclinedMap = new Map<string, string>();
+  const txOps: Prisma.PrismaPromise<unknown>[] = [];
+
+  for (const item of owned) {
+    const startAt = item.startAt!;
+    const endAt = item.endAt!;
+    const dayConflicts: ScheduleConflictItem[] = [];
+
+    for (const app of acceptedApps) {
+      if (hasTimeOverlap(startAt, endAt, app.job.startAt, app.job.endAt)) {
+        dayConflicts.push({
+          id: app.id,
+          source: "MARKETPLACE",
+          title: app.job.title,
+          venue: app.job.venue,
+          startAt: app.job.startAt.toISOString(),
+          endAt: app.job.endAt.toISOString(),
+          status: app.status,
+        });
+      }
+    }
+
+    for (const cap of confirmedCaptures) {
+      if (cap.startAt && cap.endAt && hasTimeOverlap(startAt, endAt, cap.startAt, cap.endAt)) {
+        dayConflicts.push({
+          id: cap.id,
+          source: "EXTERNAL_CHAT",
+          title: cap.jobTitle ?? "External Shift",
+          venue: cap.venue,
+          startAt: cap.startAt.toISOString(),
+          endAt: cap.endAt.toISOString(),
+          status: cap.commitmentStatus,
+        });
+      }
+    }
+
+    allConflicts.push(...dayConflicts);
+    const nextStatus = dayConflicts.length > 0 ? "CONFLICTED" : "CONFIRMED";
+
+    if (nextStatus === "CONFIRMED") {
+      for (const pending of otherPendingCaptures) {
+        if (
+          pending.startAt &&
+          pending.endAt &&
+          hasTimeOverlap(startAt, endAt, pending.startAt, pending.endAt)
+        ) {
+          autoDeclinedMap.set(pending.id, pending.jobTitle ?? "Untitled Shift");
+        }
+      }
+    }
+
+    txOps.push(
+      prisma.jobCapture.update({
+        where: { id: item.id },
+        data: { commitmentStatus: nextStatus },
+      })
+    );
+  }
+
+  const declineIds = Array.from(autoDeclinedMap.keys());
+  if (declineIds.length > 0) {
+    txOps.push(
+      prisma.jobCapture.updateMany({
+        where: { workerId, id: { in: declineIds } },
+        data: { commitmentStatus: "CANCELLED" },
+      })
+    );
+  }
+
+  const txResults = await prisma.$transaction(txOps);
+  const updatedList = txResults
+    .slice(0, owned.length)
+    .map((row) =>
+      toJobCaptureDto(row as Parameters<typeof toJobCaptureDto>[0])
+    );
 
   const autoDeclined = Array.from(autoDeclinedMap.entries()).map(
     ([id, title]) => ({ id, title })
@@ -785,7 +931,7 @@ export async function batchConfirmCaptures(
     captures: updatedList,
     conflicts: allConflicts,
     autoDeclined,
-    autoDeclinedIds: autoDeclined.map((d) => d.id),
+    autoDeclinedIds: declineIds,
   };
 }
 
@@ -827,11 +973,7 @@ export async function batchUpdateCaptures(
   const owned = await getOwnedBatchCaptures(workerId, ids);
   const ownedIds = owned.map((c) => c.id);
 
-  const updatedList: JobCaptureDto[] = [];
-  const allConflicts: ScheduleConflictItem[] = [];
-  const autoDeclinedMap = new Map<string, string>();
-
-  for (const item of owned) {
+  const resolvedRows = owned.map((item) => {
     const targetDateStr =
       owned.length === 1 && fields.jobDate
         ? fields.jobDate
@@ -872,49 +1014,218 @@ export async function batchUpdateCaptures(
       nextEndAt = resolved.endAt;
     }
 
-    const updated = await prisma.jobCapture.update({
-      where: { id: item.id },
-      data: {
-        ...(fields.jobTitle !== undefined ? { jobTitle: fields.jobTitle } : {}),
-        ...(fields.companyName !== undefined
-          ? { companyName: fields.companyName }
-          : {}),
-        ...(fields.venue !== undefined ? { venue: fields.venue } : {}),
-        startAt: nextStartAt,
-        endAt: nextEndAt,
-        ...(fields.hourlyRate !== undefined
-          ? {
-              hourlyRate:
-                fields.hourlyRate !== null
-                  ? new Prisma.Decimal(fields.hourlyRate)
-                  : null,
-            }
-          : {}),
-        ...(fields.dressCode !== undefined
-          ? { dressCode: fields.dressCode }
-          : {}),
-        ...(fields.reportingInstructions !== undefined
-          ? { reportingInstructions: fields.reportingInstructions }
-          : {}),
-      },
-    });
-
-    if (confirmAfter) {
-      const confirmed = await confirmCapture(
-        userId,
-        updated.id,
-        undefined,
-        ownedIds
+    if (confirmAfter && (!nextStartAt || !nextEndAt || nextEndAt <= nextStartAt)) {
+      throw new AuthError(
+        "VALIDATION_ERROR",
+        "Please enter valid date, start time, and end time before confirming.",
+        400
       );
-      updatedList.push(confirmed.capture);
-      allConflicts.push(...confirmed.conflicts);
-      for (const declined of confirmed.autoDeclined) {
-        autoDeclinedMap.set(declined.id, declined.title);
-      }
-    } else {
-      updatedList.push(toJobCaptureDto(updated));
     }
+
+    return { item, nextStartAt, nextEndAt };
+  });
+
+  if (!confirmAfter) {
+    const txResults = await prisma.$transaction(
+      resolvedRows.map(({ item, nextStartAt, nextEndAt }) =>
+        prisma.jobCapture.update({
+          where: { id: item.id },
+          data: {
+            ...(fields.jobTitle !== undefined ? { jobTitle: fields.jobTitle } : {}),
+            ...(fields.companyName !== undefined
+              ? { companyName: fields.companyName }
+              : {}),
+            ...(fields.venue !== undefined ? { venue: fields.venue } : {}),
+            startAt: nextStartAt,
+            endAt: nextEndAt,
+            ...(fields.hourlyRate !== undefined
+              ? {
+                  hourlyRate:
+                    fields.hourlyRate !== null
+                      ? new Prisma.Decimal(fields.hourlyRate)
+                      : null,
+                }
+              : {}),
+            ...(fields.dressCode !== undefined
+              ? { dressCode: fields.dressCode }
+              : {}),
+            ...(fields.reportingInstructions !== undefined
+              ? { reportingInstructions: fields.reportingInstructions }
+              : {}),
+          },
+        })
+      )
+    );
+    return {
+      captures: txResults.map(toJobCaptureDto),
+      conflicts: [],
+      autoDeclined: [],
+      autoDeclinedIds: [],
+    };
   }
+
+  const minStart = new Date(
+    Math.min(...resolvedRows.map((r) => r.nextStartAt!.getTime()))
+  );
+  const maxEnd = new Date(
+    Math.max(...resolvedRows.map((r) => r.nextEndAt!.getTime()))
+  );
+
+  const [acceptedApps, confirmedCaptures, otherPendingCaptures] =
+    await Promise.all([
+      prisma.application.findMany({
+        where: {
+          workerId,
+          status: "ACCEPTED",
+          job: { startAt: { lt: maxEnd }, endAt: { gt: minStart } },
+        },
+        select: {
+          id: true,
+          status: true,
+          job: {
+            select: {
+              id: true,
+              title: true,
+              venue: true,
+              startAt: true,
+              endAt: true,
+            },
+          },
+        },
+      }),
+      prisma.jobCapture.findMany({
+        where: {
+          workerId,
+          commitmentStatus: "CONFIRMED",
+          id: { notIn: ownedIds },
+          startAt: { not: null, lt: maxEnd },
+          endAt: { not: null, gt: minStart },
+        },
+        select: {
+          id: true,
+          jobTitle: true,
+          venue: true,
+          startAt: true,
+          endAt: true,
+          commitmentStatus: true,
+        },
+      }),
+      prisma.jobCapture.findMany({
+        where: {
+          workerId,
+          id: { notIn: ownedIds },
+          commitmentStatus: { in: ["PENDING_CONFIRMATION", "CONFLICTED"] },
+          startAt: { not: null, lt: maxEnd },
+          endAt: { not: null, gt: minStart },
+        },
+        select: {
+          id: true,
+          jobTitle: true,
+          startAt: true,
+          endAt: true,
+        },
+      }),
+    ]);
+
+  const allConflicts: ScheduleConflictItem[] = [];
+  const autoDeclinedMap = new Map<string, string>();
+  const txOps: Prisma.PrismaPromise<unknown>[] = [];
+
+  for (const { item, nextStartAt, nextEndAt } of resolvedRows) {
+    const startAt = nextStartAt!;
+    const endAt = nextEndAt!;
+    const dayConflicts: ScheduleConflictItem[] = [];
+
+    for (const app of acceptedApps) {
+      if (hasTimeOverlap(startAt, endAt, app.job.startAt, app.job.endAt)) {
+        dayConflicts.push({
+          id: app.id,
+          source: "MARKETPLACE",
+          title: app.job.title,
+          venue: app.job.venue,
+          startAt: app.job.startAt.toISOString(),
+          endAt: app.job.endAt.toISOString(),
+          status: app.status,
+        });
+      }
+    }
+
+    for (const cap of confirmedCaptures) {
+      if (cap.startAt && cap.endAt && hasTimeOverlap(startAt, endAt, cap.startAt, cap.endAt)) {
+        dayConflicts.push({
+          id: cap.id,
+          source: "EXTERNAL_CHAT",
+          title: cap.jobTitle ?? "External Shift",
+          venue: cap.venue,
+          startAt: cap.startAt.toISOString(),
+          endAt: cap.endAt.toISOString(),
+          status: cap.commitmentStatus,
+        });
+      }
+    }
+
+    allConflicts.push(...dayConflicts);
+    const nextStatus = dayConflicts.length > 0 ? "CONFLICTED" : "CONFIRMED";
+
+    if (nextStatus === "CONFIRMED") {
+      for (const pending of otherPendingCaptures) {
+        if (
+          pending.startAt &&
+          pending.endAt &&
+          hasTimeOverlap(startAt, endAt, pending.startAt, pending.endAt)
+        ) {
+          autoDeclinedMap.set(pending.id, pending.jobTitle ?? "Untitled Shift");
+        }
+      }
+    }
+
+    txOps.push(
+      prisma.jobCapture.update({
+        where: { id: item.id },
+        data: {
+          ...(fields.jobTitle !== undefined ? { jobTitle: fields.jobTitle } : {}),
+          ...(fields.companyName !== undefined
+            ? { companyName: fields.companyName }
+            : {}),
+          ...(fields.venue !== undefined ? { venue: fields.venue } : {}),
+          startAt,
+          endAt,
+          ...(fields.hourlyRate !== undefined
+            ? {
+                hourlyRate:
+                  fields.hourlyRate !== null
+                    ? new Prisma.Decimal(fields.hourlyRate)
+                    : null,
+              }
+            : {}),
+          ...(fields.dressCode !== undefined
+            ? { dressCode: fields.dressCode }
+            : {}),
+          ...(fields.reportingInstructions !== undefined
+            ? { reportingInstructions: fields.reportingInstructions }
+            : {}),
+          commitmentStatus: nextStatus,
+        },
+      })
+    );
+  }
+
+  const declineIds = Array.from(autoDeclinedMap.keys());
+  if (declineIds.length > 0) {
+    txOps.push(
+      prisma.jobCapture.updateMany({
+        where: { workerId, id: { in: declineIds } },
+        data: { commitmentStatus: "CANCELLED" },
+      })
+    );
+  }
+
+  const txResults = await prisma.$transaction(txOps);
+  const updatedList = txResults
+    .slice(0, resolvedRows.length)
+    .map((row) =>
+      toJobCaptureDto(row as Parameters<typeof toJobCaptureDto>[0])
+    );
 
   const autoDeclined = Array.from(autoDeclinedMap.entries()).map(
     ([id, title]) => ({ id, title })
@@ -924,7 +1235,7 @@ export async function batchUpdateCaptures(
     captures: updatedList,
     conflicts: allConflicts,
     autoDeclined,
-    autoDeclinedIds: autoDeclined.map((d) => d.id),
+    autoDeclinedIds: declineIds,
   };
 }
 

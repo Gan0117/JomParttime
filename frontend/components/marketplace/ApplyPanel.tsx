@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, ApiClientError } from "@/frontend/lib/api-client";
@@ -16,6 +16,7 @@ const BLOCK_LABEL: Record<string, string> = {
 
 export function ApplyPanel({ job }: { job: JobDetailDto }) {
   const router = useRouter();
+  const [applied, setApplied] = useState(Boolean(job.myApplication));
   const [submitting, setSubmitting] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
   const hasConflict = job.conflicts.length > 0;
@@ -27,8 +28,9 @@ export function ApplyPanel({ job }: { job: JobDetailDto }) {
         method: "POST",
         body: JSON.stringify({ acknowledgeConflict: acknowledged }),
       });
+      setApplied(true);
       toast.success("Application sent. You'll see the employer's decision in My Applications.");
-      router.refresh();
+      startTransition(() => router.refresh());
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Unable to apply right now.");
     } finally {
@@ -36,7 +38,7 @@ export function ApplyPanel({ job }: { job: JobDetailDto }) {
     }
   }
 
-  if (job.myApplication) {
+  if (applied || job.myApplication) {
     return (
       <div className="space-y-3">
         <div className="flex items-center gap-2 rounded-lg border border-[#e5e7eb] bg-[#f3f4f6] px-3 py-2 text-[13px] text-[#374151]">

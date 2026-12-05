@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 17:04 MYT  
-**Current Sprint / Phase:** Mutual-Exclusion Conflict Choice & Auto-Decline (`fix/bot-exclusive-conflict-choice` → `main`)  
+**Last updated:** 2026-12-05 19:13 MYT  
+**Current Sprint / Phase:** Fast Mutations & Optimistic UI (`perf/fast-mutations-optimistic-ui` → `main`)  
 **Build Status:** Passing (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -128,6 +128,25 @@
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-05 19:13 MYT — P1 / Antigravity — Fast Mutations & Optimistic UI (`perf/fast-mutations-optimistic-ui`)
+- **Branch:** `perf/fast-mutations-optimistic-ui` → `main`
+- **Implemented:**
+  - `backend/services/job.service.ts`: Parallelized `job` + `existing` reads in `applyToJob` and skipped `detectConflicts` when `acknowledgeConflict` is true; tightened `updateApplicationStatus` initial read with minimal `select`.
+  - `backend/services/capture.service.ts`: Eliminated per-day sequential DB loops in `batchConfirmCaptures` and `batchUpdateCaptures` by fetching overlapping `Application(ACCEPTED)`, `JobCapture(CONFIRMED)`, and pending captures once via `Promise.all`, computing overlaps in-memory with `hasTimeOverlap`, and executing all updates + auto-declines in a single `prisma.$transaction(...)`.
+  - `ApplyPanel.tsx`, `ApplicantCard.tsx`, `ApplicationsList.tsx`, `EmployerJobManager.tsx`, `ChatCaptureInput.tsx`: Added instant optimistic local state updates (with error rollback + Sonner toast) and non-blocking `startTransition(() => router.refresh())`.
+- **Files Modified:** `backend/services/job.service.ts`, `backend/services/capture.service.ts`, `frontend/components/marketplace/ApplyPanel.tsx`, `frontend/components/marketplace/ApplicantCard.tsx`, `frontend/components/marketplace/ApplicationsList.tsx`, `frontend/components/marketplace/EmployerJobManager.tsx`, `frontend/components/bot/ChatCaptureInput.tsx`, `team_log.md`.
+- **Validation:** Pending verification (`npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run build`).
+
+### 2026-12-05 19:12 MYT — Senior UI/UX Designer & Frontend Engineer — Mobile `TabsList` Overlap & 375px Overflow Fix (`fix/mobile-overflow-and-tabs`)
+- **Branch:** `fix/mobile-overflow-and-tabs` → `main`
+- **Implemented:**
+  - `frontend/components/ui/tabs.tsx`: Replaced rigid `group-data-[orientation=horizontal]/tabs:h-9` with `group-data-[orientation=horizontal]/tabs:min-h-9 group-data-[orientation=horizontal]/tabs:h-auto` in `tabsListVariants` so multi-row/2-column `TabsList` grids never lock to `36px` height and overlap elements below.
+  - `frontend/components/calendar/ShiftCalendar.tsx`: Applied `grid !h-auto w-full grid-cols-2 gap-1.5 rounded-2xl bg-[#f3f4f6] p-1.5 sm:inline-flex sm:w-auto sm:rounded-full` with `min-h-[38px]` on each `TabsTrigger`, and tightened the 3-column KPI strip (`min-w-0`, `p-3 sm:p-4`, `text-[10px] leading-tight sm:text-[11px]`) so `PENDING REVIEW` never overflows on `375px`.
+  - `frontend/components/reviews/ReviewsWorkspace.tsx`: Switched `role="tablist"` to `flex flex-wrap gap-1.5` and upgraded `#9ca3af` / `text-white/70` labels to `#6b7280` / `#d4d4d8`.
+  - `frontend/components/layout/AppShell.tsx`: Increased mobile bottom clearance to `pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0` above `MobileTabBar`.
+- **Files Modified:** `frontend/components/ui/tabs.tsx`, `frontend/components/calendar/ShiftCalendar.tsx`, `frontend/components/reviews/ReviewsWorkspace.tsx`, `frontend/components/layout/AppShell.tsx`, `team_log.md`.
+- **Validation:** `npm test` (84/84 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-05 17:04 MYT — P1 / Antigravity — Mutual-Exclusion Conflict Choice & Auto-Decline (`fix/bot-exclusive-conflict-choice`)
 - **Branch:** `fix/bot-exclusive-conflict-choice` → `main`
