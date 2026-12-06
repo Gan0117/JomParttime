@@ -1,8 +1,8 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-05 20:46 MYT  
-**Current Sprint / Phase:** Instant Routing & SSR Performance (`perf/instant-routing-and-ssr` → `main`)  
-**Build Status:** Passing (`npm test` 87/87, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
+**Last updated:** 2026-12-06 17:52 MYT  
+**Current Sprint / Phase:** Phase A Quick Wins — Navigation, DB Co-location & Query Optimization (`perf/phase-a-routing-and-db`)  
+**Build Status:** Passing (`npx prisma generate`, `npm test` 87/87, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
 | Module | Owner | Branch | Status | Notes |
@@ -124,10 +124,26 @@
 
 ## 6. Key Decisions & Known Issues
 - **Prisma 6 Lock:** Installed `prisma@^6` (`6.19.3`) and `@prisma/client@^6` (`6.19.3`) instead of Prisma 7+ so `url` and `directUrl` in `datasource db` remain valid in `prisma/schema.prisma`.
+- **Vercel Deployment / DB Env Ops Note (Phase A):** Co-located Vercel SSR/API functions to Tokyo (`"regions": ["hnd1"]`) alongside Supabase (`aws-1-ap-northeast-1.pooler.supabase.com` & Storage). **Action Required in Vercel Environment Variables:** Append `&connection_limit=5` to `DATABASE_URL` in Vercel (alongside `?pgbouncer=true`) to prevent PgBouncer `P1001` pool exhaustion during concurrent dashboard queries.
 - **No Live DB Yet:** `npx prisma validate` requires `DATABASE_URL` and `DIRECT_URL` in the environment (fails with `P1012` when `.env` is absent; passes when both env vars are provided). `prisma/sql/check_constraints.sql` is staged for execution once the live DB is connected.
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-06 17:52 MYT — Antigravity — Phase A (Quick Wins): Routing, `hnd1` Co-location, `relationJoins`, & Waterfall Elimination (`perf/phase-a-routing-and-db`)
+- **Branch:** `perf/phase-a-routing-and-db`
+- **Implemented:**
+  - **Task A1 (`vercel.json`, `backend/db/prisma.ts`, `prisma/schema.prisma`, core services):** Switched Vercel compute region from `sin1` to `hnd1` (Tokyo) to co-locate SSR/API functions with Supabase (`ap-northeast-1`); assigned `globalForPrisma.prisma = prisma` unconditionally for warm serverless pool reuse; enabled `previewFeatures = ["relationJoins"]` and applied `relationLoadStrategy: "join"` to `session.ts` (`loadCurrentUser`), `job.service.ts` (`listOpenJobs`, `listEmployerJobs`), `review.service.ts` (`getReviewInbox`, `listWorkerReviews`, `listEmployerReviews`), `attendance.service.ts` (`listWorkerAttendanceShifts`, `listJobAttendanceForEmployer`), and `passport.service.ts` (`buildPassport`, `getPublicPassport`). All 9 queries verified clean through PgBouncer (`?pgbouncer=true`), including `_count` with `where` clauses.
+  - **Task A2 (`backend/services/review.service.ts`):** Removed nested `include: reviewInclude` inside `getReviewInbox`'s `reviews: { where: { direction } }` relation (selecting scalar `Review` fields and building `myReview` from the already-fetched `att.application.job` and `att.worker.user`) and parallelized `prisma.attendance.findMany` with `listWorkerReviews`/`listEmployerReviews` via `Promise.all`.
+  - **Task A3 (`app/passport/public/[token]/page.tsx`, `backend/services/passport.service.ts`):** Wrapped `getPublicPassport` in React `cache(...)` so `generateMetadata` and `PublicPassportPage` share one server fetch per request; added optional `preloadedProfile` to `buildPassport` so `getMyPassport` (used on `/passport` and `/dashboard`) and `getPublicPassport` eliminate redundant `WorkerProfile` queries while preserving 404/redaction guardrails.
+  - **Task A4 (`backend/supabase/admin.ts`, `backend/supabase/storage.ts`, `backend/services/attendance.service.ts`, attendance pages):** Cached Supabase admin client as a module singleton; added bounded in-memory signed-URL cache (max 500 entries, 30-min TTL for 60-min URLs) and batch `createSignedFileUrls`; added `options?: { includeSignedUrls?: boolean }` to `listWorkerAttendanceShifts` (passing `false` from `app/(dashboard)/attendance/page.tsx`); added `employerProfileId` passthrough + batch `createSignedFileUrls` to `listJobAttendanceForEmployer` (wired from `app/(dashboard)/employer/jobs/[id]/attendance/page.tsx`).
+  - **Task A5 (`backend/services/notification.service.ts`):** Passed `workerProfileId: worker.id` into `getUnifiedWorkerCalendar(user.id, { from: now, workerProfileId: worker.id })` to eliminate redundant `workerProfile.findUnique` on `GET /api/notifications`.
+  - **Task A6 (`AppShell.tsx`, `TopNav.tsx`, `MobileTabBar.tsx`, 4 new `loading.tsx`):** Added `PageSkeleton` `loading.tsx` routes for `/attendance/[applicationId]`, `/employer/jobs/[id]`, `/employer/jobs/[id]/attendance`, and `/employer/jobs/new`; wrapped `<TopNav>` and `<MobileTabBar>` in height-preserving `<Suspense>` boundaries in `AppShell.tsx`; removed explicit `prefetch={true}` from `TopNav.tsx` and `MobileTabBar.tsx` to stop 7-route viewport prefetch storms.
+- **Files Created:** `app/(dashboard)/attendance/[applicationId]/loading.tsx`, `app/(dashboard)/employer/jobs/[id]/loading.tsx`, `app/(dashboard)/employer/jobs/[id]/attendance/loading.tsx`, `app/(dashboard)/employer/jobs/new/loading.tsx`.
+- **Files Modified:** `vercel.json`, `backend/db/prisma.ts`, `prisma/schema.prisma`, `backend/auth/session.ts`, `backend/services/job.service.ts`, `backend/services/review.service.ts`, `backend/services/passport.service.ts`, `backend/services/attendance.service.ts`, `backend/services/notification.service.ts`, `backend/supabase/admin.ts`, `backend/supabase/storage.ts`, `app/passport/public/[token]/page.tsx`, `app/(dashboard)/attendance/page.tsx`, `app/(dashboard)/employer/jobs/[id]/attendance/page.tsx`, `frontend/components/layout/AppShell.tsx`, `frontend/components/layout/TopNav.tsx`, `frontend/components/layout/MobileTabBar.tsx`, `team_log.md`.
+- **API / Schema / Env Changes:** `prisma/schema.prisma` (`previewFeatures = ["relationJoins"]`); **Vercel Ops Note:** append `&connection_limit=5` to `DATABASE_URL` in Vercel Environment Variables to prevent PgBouncer `P1001` pool exhaustion on concurrent dashboard queries. No breaking API/DTO changes.
+- **Validation:** `npx prisma generate` (exit 0), PgBouncer `relationJoins` live query check (9/9 queries passed), `npm test` (87/87 in 31 suites), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0, 32/32 static/dynamic routes).
+- **Known Issues / Next Dependency:** Post-deploy latency comparison pending deployment of `perf/phase-a-routing-and-db` to Vercel `hnd1` (and adding `&connection_limit=5` to Vercel `DATABASE_URL`). Do not start Phase B until Phase A is verified and merged.
 
 ### 2026-12-05 20:46 MYT — Performance Engineer / Antigravity — Instant Routing & SSR Performance (`perf/instant-routing-and-ssr`)
 - **Branch:** `perf/instant-routing-and-ssr` → `main`

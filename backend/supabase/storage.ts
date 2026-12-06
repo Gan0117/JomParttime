@@ -91,11 +91,66 @@ export async function uploadPrivateFile(
   return path;
 }
 
+const SIGNED_URL_CACHE_MAX_ENTRIES = 500;
+const SIGNED_URL_CACHE_TTL_MS = 30 * 60 * 1000; // 30m TTL for 60m signed URLs
+
+interface CachedSignedUrlEntry {
+  signedUrl: string;
+  expiresAt: number;
+}
+
+const signedUrlCache = new Map<string, CachedSignedUrlEntry>();
+
+function getCachedSignedUrl(bucket: string, path: string): string | null {
+  const key = `${bucket}:${path}`;
+  const entry = signedUrlCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    signedUrlCache.delete(key);
+    return null;
+  }
+  return entry.signedUrl;
+}
+
+function setCachedSignedUrl(
+  bucket: string,
+  path: string,
+  signedUrl: string,
+  expiresInSec: number
+): void {
+  if (expiresInSec <= 0) return;
+  const ttlMs = Math.min(
+    SIGNED_URL_CACHE_TTL_MS,
+    Math.floor((expiresInSec * 1000) / 2)
+  );
+  if (ttlMs <= 0) return;
+  const key = `${bucket}:${path}`;
+  if (signedUrlCache.has(key)) {
+    signedUrlCache.delete(key);
+  } else if (signedUrlCache.size >= SIGNED_URL_CACHE_MAX_ENTRIES) {
+    const oldestKey = signedUrlCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      signedUrlCache.delete(oldestKey);
+    }
+  }
+  signedUrlCache.set(key, {
+    signedUrl,
+    expiresAt: Date.now() + ttlMs,
+  });
+}
+
 export async function createSignedFileUrl(
   bucket: string,
   path: string,
   expiresInSec = 3600
 ): Promise<string | null> {
+  if (!path) return null;
+
+  const cached = getCachedSignedUrl(bucket, path);
+  if (cached) {
+    return cached;
+  }
+
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin.storage
     .from(bucket)
@@ -105,7 +160,55 @@ export async function createSignedFileUrl(
     return null;
   }
 
+  setCachedSignedUrl(bucket, path, data.signedUrl, expiresInSec);
   return data.signedUrl;
+}
+
+export async function createSignedFileUrls(
+  bucket: string,
+  paths: string[],
+  expiresInSec = 3600
+): Promise<Map<string, string | null>> {
+  const result = new Map<string, string | null>();
+  const uniquePaths = Array.from(new Set(paths.filter(Boolean)));
+  if (uniquePaths.length === 0) {
+    return result;
+  }
+
+  const missingPaths: string[] = [];
+  for (const path of uniquePaths) {
+    const cached = getCachedSignedUrl(bucket, path);
+    if (cached) {
+      result.set(path, cached);
+    } else {
+      result.set(path, null);
+      missingPaths.push(path);
+    }
+  }
+
+  if (missingPaths.length === 0) {
+    return result;
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin.storage
+    .from(bucket)
+    .createSignedUrls(missingPaths, expiresInSec);
+
+  if (error || !data) {
+    return result;
+  }
+
+  data.forEach((item, index) => {
+    const path = item.path ?? missingPaths[index];
+    if (!path || item.error || !item.signedUrl) {
+      return;
+    }
+    setCachedSignedUrl(bucket, path, item.signedUrl, expiresInSec);
+    result.set(path, item.signedUrl);
+  });
+
+  return result;
 }
 
 export function validateAvatarFile(file: File): void {

@@ -36,7 +36,6 @@ export function MobileTabBar({ role }: { role: ShellRole }) {
             <li key={tab.href}>
               <Link
                 href={tab.href}
-                prefetch={true}
                 aria-current={active ? "page" : undefined}
                 onClick={(event) => {
                   if (

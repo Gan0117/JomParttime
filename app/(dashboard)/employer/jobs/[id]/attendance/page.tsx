@@ -21,7 +21,11 @@ export default async function EmployerJobAttendancePage({
   }
 
   const { id } = await params;
-  const { job, items } = await listJobAttendanceForEmployer(user.id, id);
+  const { job, items } = await listJobAttendanceForEmployer(
+    user.id,
+    id,
+    user.employerProfile?.id
+  );
 
   return (
     <main className="min-h-screen bg-white">

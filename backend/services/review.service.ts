@@ -154,6 +154,7 @@ export async function submitReview(user: CurrentUser, input: SubmitReviewInput):
 export async function listWorkerReviews(workerId: string, take = 20): Promise<ReviewDto[]> {
   const reviews = await prisma.review.findMany({
     where: { workerId, direction: "EMPLOYER_TO_WORKER", isPublished: true },
+    relationLoadStrategy: "join",
     include: reviewInclude,
     orderBy: { createdAt: "desc" },
     take,
@@ -165,6 +166,7 @@ export async function listWorkerReviews(workerId: string, take = 20): Promise<Re
 export async function listEmployerReviews(employerId: string, take = 20): Promise<ReviewDto[]> {
   const reviews = await prisma.review.findMany({
     where: { employerId, direction: "WORKER_TO_EMPLOYER", isPublished: true },
+    relationLoadStrategy: "join",
     include: reviewInclude,
     orderBy: { createdAt: "desc" },
     take,
@@ -179,33 +181,72 @@ export async function getReviewInbox(user: CurrentUser): Promise<ReviewInboxDto>
       ? { workerId: user.workerProfile?.id ?? "__none__" }
       : { application: { job: { employerId: user.employerProfile?.id ?? "__none__" } } };
 
-  const attendances = await prisma.attendance.findMany({
-    where: { ...attendanceWhere, status: { not: "NOT_STARTED" } },
-    include: {
-      application: {
-        include: {
-          job: {
-            select: {
-              id: true,
-              title: true,
-              startAt: true,
-              endAt: true,
-              venue: true,
-              employer: { select: { companyName: true } },
+  const [attendances, received] = await Promise.all([
+    prisma.attendance.findMany({
+      where: { ...attendanceWhere, status: { not: "NOT_STARTED" } },
+      relationLoadStrategy: "join",
+      include: {
+        application: {
+          include: {
+            job: {
+              select: {
+                id: true,
+                title: true,
+                startAt: true,
+                endAt: true,
+                venue: true,
+                employer: { select: { companyName: true } },
+              },
             },
           },
         },
+        worker: { include: { user: { select: { fullName: true } } } },
+        reviews: {
+          where: { direction },
+          select: {
+            id: true,
+            direction: true,
+            rating: true,
+            tags: true,
+            comment: true,
+            createdAt: true,
+            moderationStatus: true,
+            reportedAt: true,
+            reportReason: true,
+          },
+        },
       },
-      worker: { include: { user: { select: { fullName: true } } } },
-      reviews: { where: { direction }, include: reviewInclude },
-    },
-    orderBy: { application: { job: { startAt: "desc" } } },
-    take: 100,
-  });
+      orderBy: { application: { job: { startAt: "desc" } } },
+      take: 100,
+    }),
+    user.role === "WORKER"
+      ? listWorkerReviews(user.workerProfile?.id ?? "__none__", 50)
+      : listEmployerReviews(user.employerProfile?.id ?? "__none__", 50),
+  ]);
 
   const tasks: ReviewTaskDto[] = attendances.map((att) => {
     const mine = att.reviews[0] ?? null;
     const blockReason = blockReasonFor(att.status, Boolean(mine));
+    const myReview: ReviewDto | null = mine
+      ? {
+          id: mine.id,
+          direction: mine.direction,
+          rating: mine.rating,
+          tags: mine.tags,
+          comment: mine.comment,
+          createdAt: mine.createdAt.toISOString(),
+          jobTitle: att.application.job.title,
+          shiftDate: att.application.job.startAt.toISOString(),
+          counterpartName:
+            mine.direction === "EMPLOYER_TO_WORKER"
+              ? att.application.job.employer.companyName
+              : firstName(att.worker.user.fullName),
+          moderationStatus: mine.moderationStatus,
+          reportedAt: mine.reportedAt ? mine.reportedAt.toISOString() : null,
+          reportReason: mine.reportReason ?? null,
+        }
+      : null;
+
     return {
       attendanceId: att.id,
       direction,
@@ -219,14 +260,9 @@ export async function getReviewInbox(user: CurrentUser): Promise<ReviewInboxDto>
         user.role === "WORKER" ? att.application.job.employer.companyName : att.worker.user.fullName,
       eligible: blockReason === null,
       blockReason,
-      myReview: mine ? toReviewDto(mine) : null,
+      myReview,
     };
   });
-
-  const received =
-    user.role === "WORKER"
-      ? await listWorkerReviews(user.workerProfile?.id ?? "__none__", 50)
-      : await listEmployerReviews(user.employerProfile?.id ?? "__none__", 50);
 
   return {
     tasks,

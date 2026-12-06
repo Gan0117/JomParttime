@@ -24,29 +24,48 @@ export function publicPassportPath(token: string): string {
   return `/passport/public/${token}`;
 }
 
+interface PreloadedPassportProfile {
+  headline: string | null;
+  bio: string | null;
+  skills: string[];
+  languages: string[];
+  passportShowSkills: boolean;
+  passportShowReviews: boolean;
+  passportShowHistory: boolean;
+  createdAt: Date;
+  user: { fullName: string; avatarUrl: string | null };
+}
+
 /**
  * Aggregates the passport from persisted records only (FR-08, §13.5):
  * shifts/hours from attendance with verificationStatus = VERIFIED, ratings and
  * endorsements from published EMPLOYER_TO_WORKER reviews.
  */
-async function buildPassport(workerProfileId: string): Promise<PublicPassportDto> {
+async function buildPassport(
+  workerProfileId: string,
+  preloadedProfile?: PreloadedPassportProfile
+): Promise<PublicPassportDto> {
   const [profile, attendances, reviews] = await Promise.all([
-    prisma.workerProfile.findUnique({
-      where: { id: workerProfileId },
-      select: {
-        headline: true,
-        bio: true,
-        skills: true,
-        languages: true,
-        passportShowSkills: true,
-        passportShowReviews: true,
-        passportShowHistory: true,
-        createdAt: true,
-        user: { select: { fullName: true, avatarUrl: true } },
-      },
-    }),
+    preloadedProfile
+      ? Promise.resolve(preloadedProfile)
+      : prisma.workerProfile.findUnique({
+          where: { id: workerProfileId },
+          relationLoadStrategy: "join",
+          select: {
+            headline: true,
+            bio: true,
+            skills: true,
+            languages: true,
+            passportShowSkills: true,
+            passportShowReviews: true,
+            passportShowHistory: true,
+            createdAt: true,
+            user: { select: { fullName: true, avatarUrl: true } },
+          },
+        }),
     prisma.attendance.findMany({
       where: { workerId: workerProfileId, verificationStatus: "VERIFIED" },
+      relationLoadStrategy: "join",
       select: {
         verifiedHours: true,
         checkInAt: true,
@@ -66,6 +85,7 @@ async function buildPassport(workerProfileId: string): Promise<PublicPassportDto
     }),
     prisma.review.findMany({
       where: { workerId: workerProfileId, direction: "EMPLOYER_TO_WORKER", isPublished: true },
+      relationLoadStrategy: "join",
       orderBy: { createdAt: "desc" },
       select: {
         rating: true,
@@ -147,7 +167,17 @@ function requireWorkerProfile(user: CurrentUser) {
 
 export async function getMyPassport(user: CurrentUser): Promise<MyPassportDto> {
   const profile = requireWorkerProfile(user);
-  const passport = await buildPassport(profile.id);
+  const passport = await buildPassport(profile.id, {
+    headline: profile.headline,
+    bio: profile.bio,
+    skills: profile.skills,
+    languages: profile.languages,
+    passportShowSkills: profile.passportShowSkills,
+    passportShowReviews: profile.passportShowReviews,
+    passportShowHistory: profile.passportShowHistory,
+    createdAt: profile.createdAt,
+    user: { fullName: user.fullName, avatarUrl: user.avatarUrl },
+  });
   return {
     ...passport,
     token: profile.passportToken,
@@ -200,11 +230,24 @@ export async function updatePassportSettings(
 export async function getPublicPassport(token: string): Promise<PublicPassportDto> {
   const profile = await prisma.workerProfile.findUnique({
     where: { passportToken: token },
-    select: { id: true, isPassportPublic: true },
+    relationLoadStrategy: "join",
+    select: {
+      id: true,
+      isPassportPublic: true,
+      headline: true,
+      bio: true,
+      skills: true,
+      languages: true,
+      passportShowSkills: true,
+      passportShowReviews: true,
+      passportShowHistory: true,
+      createdAt: true,
+      user: { select: { fullName: true, avatarUrl: true } },
+    },
   });
   if (!profile || !profile.isPassportPublic) {
     throw new AuthError("NOT_FOUND", "This Work Passport is private or does not exist.", 404);
   }
-  const passport = await buildPassport(profile.id);
+  const passport = await buildPassport(profile.id, profile);
   return redactPassportSections(passport, passport.visibility);
 }

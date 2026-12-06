@@ -191,6 +191,7 @@ const loadCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
   const user = await prisma.user.findUnique({
     where: { email },
+    relationLoadStrategy: "join",
     include: {
       workerProfile: true,
       employerProfile: true,
