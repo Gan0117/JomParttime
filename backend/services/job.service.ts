@@ -185,6 +185,7 @@ export async function listOpenJobs(query: JobListQuery): Promise<JobSummaryDto[]
 
   const jobs = await prisma.job.findMany({
     where,
+    relationLoadStrategy: "join",
     include: summaryInclude,
     orderBy: { startAt: "asc" },
     take: 60,
@@ -382,6 +383,7 @@ export async function listEmployerJobs(user: CurrentUser): Promise<EmployerJobDt
   const employer = assertEmployerProfile(user);
   const jobs = await prisma.job.findMany({
     where: { employerId: employer.id },
+    relationLoadStrategy: "join",
     include: employerJobInclude,
     orderBy: [{ startAt: "desc" }],
   });

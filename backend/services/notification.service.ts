@@ -93,7 +93,7 @@ async function workerNotifications(user: CurrentUser, now: Date): Promise<Notifi
         application: { select: { job: { select: { title: true } } } },
       },
     }),
-    getUnifiedWorkerCalendar(user.id, { from: now }),
+    getUnifiedWorkerCalendar(user.id, { from: now, workerProfileId: worker.id }),
     prisma.application.findMany({
       where: {
         workerId: worker.id,

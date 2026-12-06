@@ -41,7 +41,9 @@ export default async function WorkerAttendanceListPage() {
     redirect("/employer/jobs");
   }
 
-  const shifts = await listWorkerAttendanceShifts(user.id, user.workerProfile?.id);
+  const shifts = await listWorkerAttendanceShifts(user.id, user.workerProfile?.id, {
+    includeSignedUrls: false,
+  });
 
   return (
     <main className="min-h-screen bg-white">

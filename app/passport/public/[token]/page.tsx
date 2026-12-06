@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { AuthError } from "@/backend/auth/session";
 import { getPublicPassport } from "@/backend/services/passport.service";
 import { BrandMark } from "@/frontend/components/layout/BrandMark";
@@ -10,8 +11,10 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ token: string }> };
 
+const getCachedPublicPassport = cache((token: string) => getPublicPassport(token));
+
 async function loadPassport(token: string) {
-  return getPublicPassport(token).catch((error: unknown) => {
+  return getCachedPublicPassport(token).catch((error: unknown) => {
     if (error instanceof AuthError && error.status === 404) notFound();
     throw error;
   });
@@ -19,7 +22,7 @@ async function loadPassport(token: string) {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { token } = await params;
-  const passport = await getPublicPassport(token).catch(() => null);
+  const passport = await getCachedPublicPassport(token).catch(() => null);
   if (!passport) return { title: "Work Passport · JomParttime", robots: { index: false } };
   return {
     title: `${passport.worker.name} · Work Passport · JomParttime`,

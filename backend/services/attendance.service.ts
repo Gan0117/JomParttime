@@ -8,6 +8,7 @@ import {
 } from "@/backend/services/watermark.service";
 import {
   createSignedFileUrl,
+  createSignedFileUrls,
   StorageValidationError,
   uploadPrivateFile,
 } from "@/backend/supabase/storage";
@@ -53,47 +54,68 @@ async function validateAttendancePhoto(file: File): Promise<Buffer> {
   return Buffer.from(await file.arrayBuffer());
 }
 
-async function toAttendanceDetailDto(app: {
-  id: string;
-  job: {
+async function toAttendanceDetailDto(
+  app: {
     id: string;
-    title: string;
-    venue: string;
-    startAt: Date;
-    endAt: Date;
-    employer: { companyName: string };
-  };
-  attendance: {
-    id: string;
-    status: AttendanceStatusValue;
-    verificationStatus: "PENDING" | "VERIFIED" | "FLAGGED";
-    checkInAt: Date | null;
-    checkOutAt: Date | null;
-    checkInImageUrl: string | null;
-    checkOutImageUrl: string | null;
-    checkInLatitude: number | null;
-    checkInLongitude: number | null;
-    checkOutLatitude: number | null;
-    checkOutLongitude: number | null;
-    checkInVenue: string | null;
-    checkOutVenue: string | null;
-    checkInImageHash: string | null;
-    checkOutImageHash: string | null;
-    verifiedHours: Prisma.Decimal | null;
-    verificationNote: string | null;
-    verifiedAt: Date | null;
-  } | null;
-}): Promise<AttendanceDetailDto> {
+    job: {
+      id: string;
+      title: string;
+      venue: string;
+      startAt: Date;
+      endAt: Date;
+      employer: { companyName: string };
+    };
+    attendance: {
+      id: string;
+      status: AttendanceStatusValue;
+      verificationStatus: "PENDING" | "VERIFIED" | "FLAGGED";
+      checkInAt: Date | null;
+      checkOutAt: Date | null;
+      checkInImageUrl: string | null;
+      checkOutImageUrl: string | null;
+      checkInLatitude: number | null;
+      checkInLongitude: number | null;
+      checkOutLatitude: number | null;
+      checkOutLongitude: number | null;
+      checkInVenue: string | null;
+      checkOutVenue: string | null;
+      checkInImageHash: string | null;
+      checkOutImageHash: string | null;
+      verifiedHours: Prisma.Decimal | null;
+      verificationNote: string | null;
+      verifiedAt: Date | null;
+    } | null;
+  },
+  options?: {
+    includeSignedUrls?: boolean;
+    signedUrlMap?: Map<string, string | null>;
+  }
+): Promise<AttendanceDetailDto> {
   const att = app.attendance;
+  const includeSignedUrls = options?.includeSignedUrls ?? true;
 
-  const [checkInSignedUrl, checkOutSignedUrl] = await Promise.all([
-    att?.checkInImageUrl
-      ? createSignedFileUrl(STORAGE_BUCKETS.ATTENDANCE, att.checkInImageUrl)
-      : Promise.resolve(null),
-    att?.checkOutImageUrl
-      ? createSignedFileUrl(STORAGE_BUCKETS.ATTENDANCE, att.checkOutImageUrl)
-      : Promise.resolve(null),
-  ]);
+  let checkInSignedUrl: string | null = null;
+  let checkOutSignedUrl: string | null = null;
+
+  if (includeSignedUrls && att) {
+    if (options?.signedUrlMap) {
+      checkInSignedUrl = att.checkInImageUrl
+        ? (options.signedUrlMap.get(att.checkInImageUrl) ?? null)
+        : null;
+      checkOutSignedUrl = att.checkOutImageUrl
+        ? (options.signedUrlMap.get(att.checkOutImageUrl) ?? null)
+        : null;
+    } else {
+      [checkInSignedUrl, checkOutSignedUrl] = await Promise.all([
+        att.checkInImageUrl
+          ? createSignedFileUrl(STORAGE_BUCKETS.ATTENDANCE, att.checkInImageUrl)
+          : Promise.resolve(null),
+        att.checkOutImageUrl
+          ? createSignedFileUrl(STORAGE_BUCKETS.ATTENDANCE, att.checkOutImageUrl)
+          : Promise.resolve(null),
+      ]);
+    }
+  }
 
   return {
     id: att?.id ?? null,
@@ -126,7 +148,8 @@ async function toAttendanceDetailDto(app: {
 
 export async function listWorkerAttendanceShifts(
   userId: string,
-  workerProfileId?: string
+  workerProfileId?: string,
+  options?: { includeSignedUrls?: boolean }
 ): Promise<AttendanceDetailDto[]> {
   let resolvedWorkerId = workerProfileId;
   if (!resolvedWorkerId) {
@@ -146,6 +169,7 @@ export async function listWorkerAttendanceShifts(
       workerId: resolvedWorkerId,
       status: "ACCEPTED",
     },
+    relationLoadStrategy: "join",
     include: {
       job: {
         include: {
@@ -159,7 +183,24 @@ export async function listWorkerAttendanceShifts(
     },
   });
 
-  return Promise.all(applications.map(toAttendanceDetailDto));
+  const includeSignedUrls = options?.includeSignedUrls ?? true;
+  if (!includeSignedUrls) {
+    return Promise.all(
+      applications.map((app) => toAttendanceDetailDto(app, { includeSignedUrls: false }))
+    );
+  }
+
+  const imagePaths = applications.flatMap((app) => [
+    app.attendance?.checkInImageUrl ?? "",
+    app.attendance?.checkOutImageUrl ?? "",
+  ]);
+  const signedUrlMap = await createSignedFileUrls(STORAGE_BUCKETS.ATTENDANCE, imagePaths);
+
+  return Promise.all(
+    applications.map((app) =>
+      toAttendanceDetailDto(app, { includeSignedUrls: true, signedUrlMap })
+    )
+  );
 }
 
 export async function getWorkerAttendanceDetail(
@@ -455,7 +496,8 @@ export async function submitCheckOut(
 
 export async function listJobAttendanceForEmployer(
   employerUserId: string,
-  jobId: string
+  jobId: string,
+  employerProfileId?: string
 ): Promise<{
   job: {
     id: string;
@@ -466,17 +508,22 @@ export async function listJobAttendanceForEmployer(
   };
   items: PicAttendanceItemDto[];
 }> {
-  const employer = await prisma.employerProfile.findUnique({
-    where: { userId: employerUserId },
-    select: { id: true, companyName: true },
-  });
+  let resolvedEmployerId = employerProfileId;
+  if (!resolvedEmployerId) {
+    const employer = await prisma.employerProfile.findUnique({
+      where: { userId: employerUserId },
+      select: { id: true },
+    });
 
-  if (!employer) {
-    throw new AuthError("FORBIDDEN", "Employer profile required.", 403);
+    if (!employer) {
+      throw new AuthError("FORBIDDEN", "Employer profile required.", 403);
+    }
+    resolvedEmployerId = employer.id;
   }
 
   const job = await prisma.job.findUnique({
     where: { id: jobId },
+    relationLoadStrategy: "join",
     include: {
       employer: { select: { companyName: true } },
       applications: {
@@ -498,24 +545,33 @@ export async function listJobAttendanceForEmployer(
     throw new AuthError("NOT_FOUND", "Job not found.", 404);
   }
 
-  if (job.employerId !== employer.id) {
+  if (job.employerId !== resolvedEmployerId) {
     throw new AuthError("FORBIDDEN", "You do not own this job.", 403);
   }
 
+  const imagePaths = job.applications.flatMap((app) => [
+    app.attendance?.checkInImageUrl ?? "",
+    app.attendance?.checkOutImageUrl ?? "",
+  ]);
+  const signedUrlMap = await createSignedFileUrls(STORAGE_BUCKETS.ATTENDANCE, imagePaths);
+
   const items: PicAttendanceItemDto[] = await Promise.all(
     job.applications.map(async (app) => {
-      const detail = await toAttendanceDetailDto({
-        id: app.id,
-        job: {
-          id: job.id,
-          title: job.title,
-          venue: job.venue,
-          startAt: job.startAt,
-          endAt: job.endAt,
-          employer: job.employer,
+      const detail = await toAttendanceDetailDto(
+        {
+          id: app.id,
+          job: {
+            id: job.id,
+            title: job.title,
+            venue: job.venue,
+            startAt: job.startAt,
+            endAt: job.endAt,
+            employer: job.employer,
+          },
+          attendance: app.attendance,
         },
-        attendance: app.attendance,
-      });
+        { includeSignedUrls: true, signedUrlMap }
+      );
 
       return {
         ...detail,
