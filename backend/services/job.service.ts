@@ -4,8 +4,9 @@ import { AuthError, type CurrentUser } from "@/backend/auth/session";
 import { assertEmployerProfile, assertWorkerProfile } from "@/backend/auth/permissions";
 import { prisma } from "@/backend/db/prisma";
 import { detectConflicts } from "@/backend/services/calendar.service";
-import { createSignedFileUrl } from "@/backend/supabase/storage";
+import { createSignedFileUrls } from "@/backend/supabase/storage";
 import { MALAYSIA_TIMEZONE, STORAGE_BUCKETS } from "@/shared/constants";
+import { hasBufferGapWarning, hasTimeOverlap } from "@/shared/lib/calendar-math";
 import {
   buildWhatsAppUrl,
   canEmployerDecide,
@@ -207,13 +208,76 @@ export async function getJobDetailForViewer(
   jobId: string,
   viewer: CurrentUser | null
 ): Promise<JobDetailDto> {
-  const job = await prisma.job.findUnique({
-    where: { id: jobId },
-    include: {
-      ...summaryInclude,
-      employer: { select: { id: true, companyName: true, industry: true, website: true } },
-    },
-  });
+  const worker = viewer?.role === "WORKER" ? viewer.workerProfile : null;
+  const jobInclude = {
+    ...summaryInclude,
+    employer: { select: { id: true, companyName: true, industry: true, website: true } },
+  } as const;
+
+  let job: Awaited<ReturnType<typeof prisma.job.findUnique<{ where: { id: string }; include: typeof jobInclude }>>>;
+  let existingApplication: { id: string; status: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN" } | null = null;
+  let acceptedApps: Array<{
+    id: string;
+    job: { id: string; title: string; venue: string; startAt: Date; endAt: Date };
+  }> = [];
+  let confirmedCaptures: Array<{
+    id: string;
+    jobTitle: string | null;
+    venue: string | null;
+    startAt: Date | null;
+    endAt: Date | null;
+  }> = [];
+
+  if (worker) {
+    [job, existingApplication, acceptedApps, confirmedCaptures] = await Promise.all([
+      prisma.job.findUnique({
+        where: { id: jobId },
+        relationLoadStrategy: "join",
+        include: jobInclude,
+      }),
+      prisma.application.findUnique({
+        where: { jobId_workerId: { jobId, workerId: worker.id } },
+        select: { id: true, status: true },
+      }),
+      prisma.application.findMany({
+        where: { workerId: worker.id, status: "ACCEPTED" },
+        relationLoadStrategy: "join",
+        select: {
+          id: true,
+          job: {
+            select: {
+              id: true,
+              title: true,
+              venue: true,
+              startAt: true,
+              endAt: true,
+            },
+          },
+        },
+      }),
+      prisma.jobCapture.findMany({
+        where: {
+          workerId: worker.id,
+          commitmentStatus: "CONFIRMED",
+          startAt: { not: null },
+          endAt: { not: null },
+        },
+        select: {
+          id: true,
+          jobTitle: true,
+          venue: true,
+          startAt: true,
+          endAt: true,
+        },
+      }),
+    ]);
+  } else {
+    job = await prisma.job.findUnique({
+      where: { id: jobId },
+      relationLoadStrategy: "join",
+      include: jobInclude,
+    });
+  }
 
   const isOwner = Boolean(
     viewer?.employerProfile && job && job.employerId === viewer.employerProfile.id
@@ -225,23 +289,49 @@ export async function getJobDetailForViewer(
 
   const summary = toJobSummary(job);
   let myApplication: JobDetailDto["myApplication"] = null;
-  let conflicts: CalendarConflictItem[] = [];
-  let bufferWarnings: CalendarConflictItem[] = [];
+  const conflicts: CalendarConflictItem[] = [];
+  const bufferWarnings: CalendarConflictItem[] = [];
   let applyBlockReason: JobDetailDto["applyBlockReason"] = getApplyBlockReason(job);
 
-  const worker = viewer?.role === "WORKER" ? viewer.workerProfile : null;
   if (worker) {
-    const application = await prisma.application.findUnique({
-      where: { jobId_workerId: { jobId, workerId: worker.id } },
-      select: { id: true, status: true },
-    });
-    if (application && application.status !== "WITHDRAWN") {
-      myApplication = application;
+    if (existingApplication && existingApplication.status !== "WITHDRAWN") {
+      myApplication = existingApplication;
       applyBlockReason = applyBlockReason ?? "ALREADY_APPLIED";
     }
-    const result = await detectConflicts(worker.id, job.startAt, job.endAt, job.id);
-    conflicts = result.conflicts;
-    bufferWarnings = result.bufferWarnings;
+
+    for (const app of acceptedApps) {
+      if (app.id === job.id || app.job.id === job.id) continue;
+      const item: CalendarConflictItem = {
+        id: app.id,
+        title: app.job.title,
+        source: "MARKETPLACE",
+        startAt: app.job.startAt.toISOString(),
+        endAt: app.job.endAt.toISOString(),
+        venue: app.job.venue,
+      };
+      if (hasTimeOverlap(job.startAt, job.endAt, app.job.startAt, app.job.endAt)) {
+        conflicts.push(item);
+      } else if (hasBufferGapWarning(job.startAt, job.endAt, app.job.startAt, app.job.endAt, 60)) {
+        bufferWarnings.push(item);
+      }
+    }
+
+    for (const cap of confirmedCaptures) {
+      if (!cap.startAt || !cap.endAt || cap.id === job.id) continue;
+      const item: CalendarConflictItem = {
+        id: cap.id,
+        title: cap.jobTitle ?? "External Shift",
+        source: "EXTERNAL_CHAT",
+        startAt: cap.startAt.toISOString(),
+        endAt: cap.endAt.toISOString(),
+        venue: cap.venue,
+      };
+      if (hasTimeOverlap(job.startAt, job.endAt, cap.startAt, cap.endAt)) {
+        conflicts.push(item);
+      } else if (hasBufferGapWarning(job.startAt, job.endAt, cap.startAt, cap.endAt, 60)) {
+        bufferWarnings.push(item);
+      }
+    }
   } else {
     applyBlockReason = applyBlockReason ?? "NOT_WORKER";
   }
@@ -392,11 +482,15 @@ export async function listEmployerJobs(user: CurrentUser): Promise<EmployerJobDt
 
 export async function getEmployerJob(user: CurrentUser, jobId: string): Promise<EmployerJobDto> {
   const employer = assertEmployerProfile(user);
-  await getOwnedJobOrThrow(employer.id, jobId);
-  const job = await prisma.job.findUniqueOrThrow({
+  const job = await prisma.job.findUnique({
     where: { id: jobId },
+    relationLoadStrategy: "join",
     include: employerJobInclude,
   });
+  if (!job) throw new AuthError("NOT_FOUND", "Job not found.", 404);
+  if (job.employerId !== employer.id) {
+    throw new AuthError("FORBIDDEN", "You do not own this job.", 403);
+  }
   return toEmployerJob(job);
 }
 
@@ -525,76 +619,240 @@ export async function closeOrRemoveJob(
   return { removed: false, status: job.status };
 }
 
-export async function listJobApplicants(user: CurrentUser, jobId: string): Promise<ApplicantDto[]> {
-  const employer = assertEmployerProfile(user);
-  const job = await getOwnedJobOrThrow(employer.id, jobId);
+interface ApplicantRowForDto {
+  id: string;
+  workerId: string;
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
+  appliedAt: Date;
+  cancelRequestedBy: "WORKER" | "EMPLOYER" | null;
+  cancelRequestReason: string | null;
+  cancelRequestedAt: Date | null;
+  cancelRequestStatus: string | null;
+  worker: {
+    id: string;
+    headline: string | null;
+    bio: string | null;
+    skills: string[];
+    languages: string[];
+    comCardUrl: string | null;
+    isPassportPublic: boolean;
+    passportToken: string;
+    phone: string | null;
+    user: { fullName: string };
+  };
+  attendance: { id: string; status: string } | null;
+}
 
-  const applications = await prisma.application.findMany({
-    where: { jobId },
-    include: {
-      worker: { include: { user: { select: { fullName: true } } } },
-      attendance: { select: { id: true, status: true } },
-    },
-    orderBy: { appliedAt: "asc" },
-  });
-  const workerIds = applications.map((app) => app.workerId);
+async function buildApplicantDtos(
+  job: { id: string; title: string; startAt: Date; endAt: Date },
+  companyName: string,
+  applications: ApplicantRowForDto[]
+): Promise<ApplicantDto[]> {
+  if (applications.length === 0) {
+    return [];
+  }
 
-  const [ratings, verified] = await Promise.all([
-    prisma.review.groupBy({
-      by: ["workerId"],
-      where: { workerId: { in: workerIds }, direction: "EMPLOYER_TO_WORKER", isPublished: true },
-      _avg: { rating: true },
-      _count: { _all: true },
-    }),
-    prisma.attendance.groupBy({
-      by: ["workerId"],
-      where: { workerId: { in: workerIds }, verificationStatus: "VERIFIED" },
-      _count: { _all: true },
-    }),
-  ]);
+  const workerIds = Array.from(new Set(applications.map((app) => app.workerId)));
+  const pendingWorkerIds = Array.from(
+    new Set(applications.filter((app) => app.status === "PENDING").map((app) => app.workerId))
+  );
+  const comCardPaths = applications
+    .map((app) => app.worker.comCardUrl)
+    .filter((path): path is string => Boolean(path));
+
+  const [ratings, verified, overlappingApps, overlappingCaptures, signedComCards] =
+    await Promise.all([
+      prisma.review.groupBy({
+        by: ["workerId"],
+        where: { workerId: { in: workerIds }, direction: "EMPLOYER_TO_WORKER", isPublished: true },
+        _avg: { rating: true },
+        _count: { _all: true },
+      }),
+      prisma.attendance.groupBy({
+        by: ["workerId"],
+        where: { workerId: { in: workerIds }, verificationStatus: "VERIFIED" },
+        _count: { _all: true },
+      }),
+      pendingWorkerIds.length > 0
+        ? prisma.application.findMany({
+            where: {
+              workerId: { in: pendingWorkerIds },
+              status: "ACCEPTED",
+              job: {
+                id: { not: job.id },
+                startAt: { lt: job.endAt },
+                endAt: { gt: job.startAt },
+              },
+            },
+            relationLoadStrategy: "join",
+            select: {
+              id: true,
+              workerId: true,
+              job: {
+                select: {
+                  id: true,
+                  title: true,
+                  venue: true,
+                  startAt: true,
+                  endAt: true,
+                },
+              },
+            },
+          })
+        : Promise.resolve([]),
+      pendingWorkerIds.length > 0
+        ? prisma.jobCapture.findMany({
+            where: {
+              workerId: { in: pendingWorkerIds },
+              commitmentStatus: "CONFIRMED",
+              startAt: { not: null, lt: job.endAt },
+              endAt: { not: null, gt: job.startAt },
+            },
+            select: {
+              id: true,
+              workerId: true,
+              jobTitle: true,
+              venue: true,
+              startAt: true,
+              endAt: true,
+            },
+          })
+        : Promise.resolve([]),
+      comCardPaths.length > 0
+        ? createSignedFileUrls(STORAGE_BUCKETS.COMCARDS, comCardPaths)
+        : Promise.resolve(new Map<string, string | null>()),
+    ]);
+
   const ratingByWorker = new Map(ratings.map((row) => [row.workerId, row]));
   const shiftsByWorker = new Map(verified.map((row) => [row.workerId, row._count._all]));
+  const conflictsByWorker = new Map<string, CalendarConflictItem[]>();
 
-  return Promise.all(
-    applications.map(async (app): Promise<ApplicantDto> => {
-      const rating = ratingByWorker.get(app.workerId);
-      const conflicts =
-        app.status === "PENDING"
-          ? (await detectConflicts(app.workerId, job.startAt, job.endAt, job.id)).conflicts
-          : [];
-      const comCardUrl = app.worker.comCardUrl
-        ? await createSignedFileUrl(STORAGE_BUCKETS.COMCARDS, app.worker.comCardUrl)
-        : null;
-      const message = `Hi ${app.worker.user.fullName}, this is ${employer.companyName} on JomParttime about your application for "${job.title}" on ${formatMytShort(job.startAt)}.`;
+  for (const overlap of overlappingApps) {
+    if (overlap.id === job.id || overlap.job.id === job.id) continue;
+    if (!hasTimeOverlap(job.startAt, job.endAt, overlap.job.startAt, overlap.job.endAt)) continue;
+    const list = conflictsByWorker.get(overlap.workerId) ?? [];
+    list.push({
+      id: overlap.id,
+      title: overlap.job.title,
+      source: "MARKETPLACE",
+      startAt: overlap.job.startAt.toISOString(),
+      endAt: overlap.job.endAt.toISOString(),
+      venue: overlap.job.venue,
+    });
+    conflictsByWorker.set(overlap.workerId, list);
+  }
 
-      return {
-        applicationId: app.id,
-        status: app.status,
-        appliedAt: app.appliedAt.toISOString(),
-        attendanceStatus: app.attendance?.status ?? null,
-        attendanceId: app.attendance?.id ?? null,
-        worker: {
-          id: app.worker.id,
-          fullName: app.worker.user.fullName,
-          headline: app.worker.headline,
-          bio: app.worker.bio,
-          skills: app.worker.skills,
-          languages: app.worker.languages,
-          comCardUrl,
-          passportPath: app.worker.isPassportPublic
-            ? `/passport/public/${app.worker.passportToken}`
-            : null,
-          averageRating:
-            rating?._avg.rating != null ? Math.round(rating._avg.rating * 10) / 10 : null,
-          totalReviews: rating?._count._all ?? 0,
-          completedShifts: shiftsByWorker.get(app.workerId) ?? 0,
+  for (const capture of overlappingCaptures) {
+    if (!capture.startAt || !capture.endAt || capture.id === job.id) continue;
+    if (!hasTimeOverlap(job.startAt, job.endAt, capture.startAt, capture.endAt)) continue;
+    const list = conflictsByWorker.get(capture.workerId) ?? [];
+    list.push({
+      id: capture.id,
+      title: capture.jobTitle ?? "External Shift",
+      source: "EXTERNAL_CHAT",
+      startAt: capture.startAt.toISOString(),
+      endAt: capture.endAt.toISOString(),
+      venue: capture.venue,
+    });
+    conflictsByWorker.set(capture.workerId, list);
+  }
+
+  return applications.map((app): ApplicantDto => {
+    const rating = ratingByWorker.get(app.workerId);
+    const conflicts = app.status === "PENDING" ? (conflictsByWorker.get(app.workerId) ?? []) : [];
+    const comCardUrl = app.worker.comCardUrl
+      ? (signedComCards.get(app.worker.comCardUrl) ?? null)
+      : null;
+    const message = `Hi ${app.worker.user.fullName}, this is ${companyName} on JomParttime about your application for "${job.title}" on ${formatMytShort(job.startAt)}.`;
+
+    return {
+      applicationId: app.id,
+      status: app.status,
+      appliedAt: app.appliedAt.toISOString(),
+      attendanceStatus: app.attendance?.status ?? null,
+      attendanceId: app.attendance?.id ?? null,
+      worker: {
+        id: app.worker.id,
+        fullName: app.worker.user.fullName,
+        headline: app.worker.headline,
+        bio: app.worker.bio,
+        skills: app.worker.skills,
+        languages: app.worker.languages,
+        comCardUrl,
+        passportPath: app.worker.isPassportPublic
+          ? `/passport/public/${app.worker.passportToken}`
+          : null,
+        averageRating:
+          rating?._avg.rating != null ? Math.round(rating._avg.rating * 10) / 10 : null,
+        totalReviews: rating?._count._all ?? 0,
+        completedShifts: shiftsByWorker.get(app.workerId) ?? 0,
+      },
+      whatsappUrl: buildWhatsAppUrl(app.worker.phone, message),
+      conflicts,
+      cancelRequest: toCancelRequestDto(app),
+    };
+  });
+}
+
+export async function getEmployerJobWithApplicants(
+  user: CurrentUser,
+  jobId: string
+): Promise<{ job: EmployerJobDto; applicants: ApplicantDto[] }> {
+  const employer = assertEmployerProfile(user);
+  const job = await prisma.job.findUnique({
+    where: { id: jobId },
+    relationLoadStrategy: "join",
+    include: {
+      ...summaryInclude,
+      applications: {
+        include: {
+          worker: { include: { user: { select: { fullName: true } } } },
+          attendance: { select: { id: true, status: true, verificationStatus: true } },
         },
-        whatsappUrl: buildWhatsAppUrl(app.worker.phone, message),
-        conflicts,
-        cancelRequest: toCancelRequestDto(app),
-      };
-    })
-  );
+        orderBy: { appliedAt: "asc" },
+      },
+    },
+  });
+
+  if (!job) throw new AuthError("NOT_FOUND", "Job not found.", 404);
+  if (job.employerId !== employer.id) {
+    throw new AuthError("FORBIDDEN", "You do not own this job.", 403);
+  }
+
+  const applicants = await buildApplicantDtos(job, employer.companyName, job.applications);
+  return {
+    job: toEmployerJob(job),
+    applicants,
+  };
+}
+
+export async function listJobApplicants(user: CurrentUser, jobId: string): Promise<ApplicantDto[]> {
+  const employer = assertEmployerProfile(user);
+  const job = await prisma.job.findUnique({
+    where: { id: jobId },
+    relationLoadStrategy: "join",
+    select: {
+      id: true,
+      employerId: true,
+      title: true,
+      startAt: true,
+      endAt: true,
+      applications: {
+        include: {
+          worker: { include: { user: { select: { fullName: true } } } },
+          attendance: { select: { id: true, status: true } },
+        },
+        orderBy: { appliedAt: "asc" },
+      },
+    },
+  });
+
+  if (!job) throw new AuthError("NOT_FOUND", "Job not found.", 404);
+  if (job.employerId !== employer.id) {
+    throw new AuthError("FORBIDDEN", "You do not own this job.", 403);
+  }
+
+  return buildApplicantDtos(job, employer.companyName, job.applications);
 }
 
 // ---------- application status ----------

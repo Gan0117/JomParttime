@@ -22,7 +22,7 @@ import type {
   SubmitReviewInput,
 } from "@/shared/validations/review";
 
-const reviewInclude = {
+export const reviewInclude = {
   application: {
     include: {
       job: { select: { title: true, startAt: true, employer: { select: { companyName: true } } } },

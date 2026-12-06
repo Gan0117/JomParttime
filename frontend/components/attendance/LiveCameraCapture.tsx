@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Camera,
@@ -76,7 +76,7 @@ export function LiveCameraCapture({
       });
 
       stopCamera();
-      router.refresh();
+      startTransition(() => router.refresh());
     } catch (error) {
       if (error instanceof ApiClientError) {
         setSubmitError(error.message);

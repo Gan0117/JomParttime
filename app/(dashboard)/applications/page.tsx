@@ -1,16 +1,21 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/backend/auth/session";
+import { getCurrentUser, type CurrentUser } from "@/backend/auth/session";
 import { listWorkerApplications } from "@/backend/services/job.service";
+import { PageBodySkeleton } from "@/frontend/components/layout/PageSkeleton";
 import { ApplicationsList } from "@/frontend/components/marketplace/ApplicationsList";
 
 export const dynamic = "force-dynamic";
+
+async function ApplicationsContent({ user }: { user: CurrentUser }) {
+  const applications = await listWorkerApplications(user);
+  return <ApplicationsList applications={applications} />;
+}
 
 export default async function ApplicationsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "WORKER") redirect("/employer/jobs");
-
-  const applications = await listWorkerApplications(user);
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
@@ -22,7 +27,9 @@ export default async function ApplicationsPage() {
         Accepted shifts appear in your calendar automatically.
       </p>
       <div className="mt-6">
-        <ApplicationsList applications={applications} />
+        <Suspense fallback={<PageBodySkeleton variant="list" />}>
+          <ApplicationsContent user={user} />
+        </Suspense>
       </div>
     </main>
   );

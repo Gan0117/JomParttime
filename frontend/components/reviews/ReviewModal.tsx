@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -56,8 +56,8 @@ export function ReviewModal({
       });
       toast.success("Review submitted. Thank you!");
       reset();
-      onOpenChange(false);
-      router.refresh();
+            onOpenChange(false);
+      startTransition(() => router.refresh());
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Unable to submit review.");
     } finally {
