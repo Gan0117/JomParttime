@@ -1,6 +1,4 @@
-import Link from "next/link";
 import {
-  ArrowRight,
   BadgeCheck,
   Briefcase,
   Camera,
@@ -12,11 +10,12 @@ import {
   Users,
 } from "lucide-react";
 import { BrandMark } from "@/frontend/components/layout/BrandMark";
-
-interface LandingPageProps {
-  /** When set, the visitor is signed in and CTAs point into the app. */
-  signedInName?: string | null;
-}
+import {
+  LandingAuthProvider,
+  LandingClosingCta,
+  LandingHeaderActions,
+  LandingHeroActions,
+} from "@/frontend/components/layout/LandingAuthCta";
 
 const VALUE_LOOP = [
   {
@@ -65,84 +64,49 @@ function EyebrowLabel({ children, dark }: { children: React.ReactNode; dark?: bo
   );
 }
 
-export function LandingPage({ signedInName }: LandingPageProps) {
-  const signedIn = Boolean(signedInName);
-  const primaryCta = signedIn
-    ? { href: "/dashboard", label: "Go to Dashboard" }
-    : { href: "/register", label: "Get Started" };
-
+export function LandingPage() {
   return (
-    <div className="min-h-screen bg-white">
-      {/* Public header */}
-      <header className="sticky top-0 z-40 border-b border-[#e5e7eb] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6 lg:px-8">
-          <BrandMark />
-          <nav aria-label="Sections" className="hidden flex-1 items-center gap-1 md:flex">
-            <a href="#how-it-works" className="rounded-full px-3 py-2 text-sm font-medium text-[#6b7280] hover:text-[#111827]">
-              How it works
-            </a>
-            <a href="#for-employers" className="rounded-full px-3 py-2 text-sm font-medium text-[#6b7280] hover:text-[#111827]">
-              For employers
-            </a>
-            <a href="#trust" className="rounded-full px-3 py-2 text-sm font-medium text-[#6b7280] hover:text-[#111827]">
-              Trust &amp; evidence
-            </a>
-          </nav>
-          <div className="ml-auto flex items-center gap-2">
-            {signedIn ? null : (
-              <Link
-                href="/login"
-                className="inline-flex h-[38px] min-w-[44px] items-center whitespace-nowrap rounded-full border border-[#e5e7eb] bg-white px-3 text-sm sm:px-4 font-medium text-[#111827] hover:bg-[#f3f4f6]"
-              >
-                Sign In
-              </Link>
-            )}
-            <Link
-              href={primaryCta.href}
-              className="inline-flex h-[38px] items-center whitespace-nowrap rounded-full bg-[#1d4ed8] px-3 text-sm sm:px-4 font-semibold text-white hover:bg-[#1e40af]"
-            >
-              {primaryCta.label}
-            </Link>
+    <LandingAuthProvider>
+      <div className="min-h-screen bg-white">
+        {/* Public header */}
+        <header className="sticky top-0 z-40 border-b border-[#e5e7eb] bg-white/95 backdrop-blur">
+          <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6 lg:px-8">
+            <BrandMark />
+            <nav aria-label="Sections" className="hidden flex-1 items-center gap-1 md:flex">
+              <a href="#how-it-works" className="rounded-full px-3 py-2 text-sm font-medium text-[#6b7280] hover:text-[#111827]">
+                How it works
+              </a>
+              <a href="#for-employers" className="rounded-full px-3 py-2 text-sm font-medium text-[#6b7280] hover:text-[#111827]">
+                For employers
+              </a>
+              <a href="#trust" className="rounded-full px-3 py-2 text-sm font-medium text-[#6b7280] hover:text-[#111827]">
+                Trust &amp; evidence
+              </a>
+            </nav>
+            <LandingHeaderActions />
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main>
-        {/* Hero — obsidian showcase */}
-        <section className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-10 lg:px-8">
-          <div className="grid gap-8 overflow-hidden rounded-[20px] bg-[#09090b] p-6 sm:p-10 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:p-12">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#27272a] bg-[#18181b] px-3 py-1 text-xs font-medium text-[#d4d4d8]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
-                LinkedIn for Part-Timers in Malaysia
-              </span>
-              <h1 className="mt-5 font-heading text-[32px] font-bold leading-[38px] tracking-[-0.03em] text-white sm:text-[44px] sm:leading-[48px]">
-                Your Work. Your Word.{" "}
-                <span className="text-[#818cf8]">Your Reputation.</span>
-              </h1>
-              <p className="mt-4 max-w-xl text-base leading-6 text-[#d4d4d8]">
-                Find shifts, capture WhatsApp and Telegram job offers with ILMU AI,
-                prove attendance with live-camera evidence, and turn every verified
-                shift into a Work Passport employers can trust.
-              </p>
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-                <Link
-                  href={primaryCta.href}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-[#09090b] hover:bg-[#f3f4f6]"
-                >
-                  {primaryCta.label}
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-                {signedIn ? null : (
-                  <Link
-                    href="/login"
-                    className="inline-flex h-12 items-center justify-center rounded-full border border-[#27272a] px-6 text-sm font-semibold text-white hover:bg-[#18181b]"
-                  >
-                    I already have an account
-                  </Link>
-                )}
+        <main>
+          {/* Hero — obsidian showcase */}
+          <section className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-10 lg:px-8">
+            <div className="grid gap-8 overflow-hidden rounded-[20px] bg-[#09090b] p-6 sm:p-10 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:p-12">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#27272a] bg-[#18181b] px-3 py-1 text-xs font-medium text-[#d4d4d8]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
+                  LinkedIn for Part-Timers in Malaysia
+                </span>
+                <h1 className="mt-5 font-heading text-[32px] font-bold leading-[38px] tracking-[-0.03em] text-white sm:text-[44px] sm:leading-[48px]">
+                  Your Work. Your Word.{" "}
+                  <span className="text-[#818cf8]">Your Reputation.</span>
+                </h1>
+                <p className="mt-4 max-w-xl text-base leading-6 text-[#d4d4d8]">
+                  Find shifts, capture WhatsApp and Telegram job offers with ILMU AI,
+                  prove attendance with live-camera evidence, and turn every verified
+                  shift into a Work Passport employers can trust.
+                </p>
+                <LandingHeroActions />
               </div>
-            </div>
 
             {/* ILMU AI extraction example */}
             <div className="rounded-[20px] border border-[#27272a] bg-[#18181b] p-5">
@@ -285,13 +249,7 @@ export function LandingPage({ signedInName }: LandingPageProps) {
                 Start building your Work Passport today
               </h2>
             </div>
-            <Link
-              href={primaryCta.href}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#09090b] px-6 text-sm font-semibold text-white hover:bg-[#18181b] sm:w-auto"
-            >
-              {primaryCta.label}
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+            <LandingClosingCta />
           </div>
         </section>
       </main>
@@ -305,6 +263,7 @@ export function LandingPage({ signedInName }: LandingPageProps) {
           </span>
         </div>
       </footer>
-    </div>
+      </div>
+    </LandingAuthProvider>
   );
 }

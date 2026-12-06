@@ -1,24 +1,34 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
-import { getCurrentUser } from "@/backend/auth/session";
+import { getCurrentUser, type CurrentUser } from "@/backend/auth/session";
 import { listEmployerJobs } from "@/backend/services/job.service";
+import { PageBodySkeleton } from "@/frontend/components/layout/PageSkeleton";
 import { EmployerJobViews, type EmployerJobsViewKey } from "@/frontend/components/marketplace/EmployerJobViews";
 
 export const dynamic = "force-dynamic";
+
+async function EmployerJobsContent({
+  user,
+  view,
+}: {
+  user: CurrentUser;
+  view: EmployerJobsViewKey;
+}) {
+  const jobs = await listEmployerJobs(user);
+  return <EmployerJobViews jobs={jobs} view={view} />;
+}
 
 export default async function EmployerJobsPage({
   searchParams,
 }: {
   searchParams: Promise<{ view?: string }>;
 }) {
-  const { view: rawView } = await searchParams;
+  const [{ view: rawView }, user] = await Promise.all([searchParams, getCurrentUser()]);
   const view: EmployerJobsViewKey = rawView === "applications" || rawView === "attendance" ? rawView : "all";
-  const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "EMPLOYER") redirect("/marketplace");
-
-  const jobs = await listEmployerJobs(user);
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
@@ -45,7 +55,9 @@ export default async function EmployerJobsPage({
         </Link>
       </div>
       <div className="mt-6">
-        <EmployerJobViews jobs={jobs} view={view} />
+        <Suspense key={view} fallback={<PageBodySkeleton variant="list" />}>
+          <EmployerJobsContent user={user} view={view} />
+        </Suspense>
       </div>
     </main>
   );

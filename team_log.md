@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-06 17:52 MYT  
-**Current Sprint / Phase:** Phase A Quick Wins — Navigation, DB Co-location & Query Optimization (`perf/phase-a-routing-and-db`)  
+**Last updated:** 2026-12-06 18:02 MYT  
+**Current Sprint / Phase:** Phase B Structural Fixes — Query Consolidation, Static `/`, `(dashboard)/bot` & Streaming (`perf/phase-b-structural-ssr`)  
 **Build Status:** Passing (`npx prisma generate`, `npm test` 87/87, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -128,7 +128,23 @@
 - **No Live DB Yet:** `npx prisma validate` requires `DATABASE_URL` and `DIRECT_URL` in the environment (fails with `P1012` when `.env` is absent; passes when both env vars are provided). `prisma/sql/check_constraints.sql` is staged for execution once the live DB is connected.
 - **No Excluded Dependencies:** `node-canvas`, Redis, and queue libraries were not installed.
 
+- **Route-Group Consolidation for `/bot` (Phase B):** Moved `app/bot/{page,loading}.tsx` into `app/(dashboard)/bot/{page,loading}.tsx` so `/bot` keeps the exact URL specified in `AGENTS.md §5.3` while sharing the persistent `app/(dashboard)/layout.tsx` `<AppShell>` (eliminating nav/`NotificationBell` remounts across `/bot ↔ /dashboard`).
+
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-06 18:02 MYT — Antigravity — Phase B (Structural Fixes): Waterfall Collapse, Dashboard Consolidation, Static `/`, & Streaming (`perf/phase-b-structural-ssr`)
+- **Branch:** `perf/phase-b-structural-ssr` (branched from `main` after merging `perf/phase-a-routing-and-db`)
+- **Implemented:**
+  - **Task B1 (`backend/services/job.service.ts`, `app/(dashboard)/employer/jobs/[id]/page.tsx`):** Added `getEmployerJobWithApplicants` (2 DB waves instead of 4 + N+1: Wave 1 single `job.findUnique` with `relationLoadStrategy: "join"` and ownership check; Wave 2 `Promise.all` for `review.groupBy`, `attendance.groupBy`, bulk overlapping `application`/`jobCapture` queries for `PENDING` applicants, and single batched `createSignedFileUrls` call). Updated `getEmployerJob` (2 queries → 1 query) and upgraded `listJobApplicants` (`GET /api/jobs/[id]/applications`) to share the bulk conflict + batched signing helper. Wired `/employer/jobs/[id]` page to `getEmployerJobWithApplicants`.
+  - **Task B2 (`backend/services/job.service.ts`):** Parallelized `getJobDetailForViewer` (`/marketplace/[id]`) for worker viewers from 3 sequential waves into 1 `Promise.all` wave (4 parallel queries) with in-memory `hasTimeOverlap` + `hasBufferGapWarning` (60m) computation.
+  - **Task B3 (`backend/services/dashboard.service.ts`, `backend/services/review.service.ts`):** Consolidated `getWorkerDashboard` from 12 queries → 4 parallel queries (single `application.findMany`, `jobCapture.findMany`, `attendance.findMany`, `review.findMany`, deriving timeline, reminders, mix, hours, and passport completion in memory) and `getEmployerDashboard` from 14 queries → 2 parallel queries (single `job.findMany` + `review.findMany`, exporting `reviewInclude` from `review.service.ts`).
+  - **Task B4 (`app/(dashboard)/bot/*`, `app/page.tsx`, `frontend/components/layout/LandingPage.tsx`, `frontend/components/layout/LandingAuthCta.tsx`):** Consolidated `/bot` into `app/(dashboard)/bot/{page,loading}.tsx` (removed duplicate `<AppShell>`, added `<Suspense>` around `BotContent`, deleted `app/bot/`); removed `force-dynamic` and server `getCurrentUser()` from `app/page.tsx` so `/` builds as Static (`○`) for Edge CDN, with client-side `/api/auth/session` check inside `LandingAuthCta.tsx` updating CTAs cleanly when signed in.
+  - **Task B5 (6 client components + 5 `(dashboard)` pages):** Wrapped bare `router.refresh()` calls in `startTransition(() => router.refresh())` across `LiveCameraCapture.tsx`, `PassportSettingsCard.tsx`, `ReviewModal.tsx`, `ReviewsWorkspace.tsx`, `EmployerProfileForm.tsx`, and `JobForm.tsx`; added `<Suspense fallback={<PageBodySkeleton ... />}>` streaming around async DB bodies (with static headers rendered immediately) in `/attendance`, `/passport`, `/profile`, `/applications`, and `/employer/jobs`.
+- **Files Created:** `app/(dashboard)/bot/page.tsx`, `app/(dashboard)/bot/loading.tsx`, `frontend/components/layout/LandingAuthCta.tsx`.
+- **Files Modified:** `backend/services/job.service.ts`, `backend/services/dashboard.service.ts`, `backend/services/review.service.ts`, `app/(dashboard)/employer/jobs/[id]/page.tsx`, `app/page.tsx`, `frontend/components/layout/LandingPage.tsx`, `frontend/components/attendance/LiveCameraCapture.tsx`, `frontend/components/passport/PassportSettingsCard.tsx`, `frontend/components/reviews/ReviewModal.tsx`, `frontend/components/reviews/ReviewsWorkspace.tsx`, `frontend/components/marketplace/EmployerProfileForm.tsx`, `frontend/components/marketplace/JobForm.tsx`, `app/(dashboard)/attendance/page.tsx`, `app/(dashboard)/passport/page.tsx`, `app/(dashboard)/profile/page.tsx`, `app/(dashboard)/applications/page.tsx`, `app/(dashboard)/employer/jobs/page.tsx`, `team_log.md`.
+- **Files Deleted:** `app/bot/page.tsx`, `app/bot/loading.tsx`.
+- **Before → After Query Counts:** `/employer/jobs/[id]`: `4 waves + N+1 conflicts + N signings` → `2 waves (1 job query + 1 bulk Promise.all + 1 batch sign)`; `/marketplace/[id]` (worker): `3 waves` → `1 wave (4 parallel queries)`; `/dashboard`: Worker `12 queries` → `4 parallel queries`, Employer `14 queries` → `2 parallel queries`; `/`: `force-dynamic + auth/DB` → `Static (○)` Edge-cacheable.
+- **Validation:** `npx prisma generate` (exit 0), live PgBouncer query check (`getEmployerJobWithApplicants`, `getJobDetailForViewer`, `getWorkerDashboard`, `getEmployerDashboard` — all passed, zero `P1001`/Prisma errors), `npm test` (87/87 in 31 suites), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0; `/` marked `○`, `/bot` resolved at `/bot`).
 
 ### 2026-12-06 17:52 MYT — Antigravity — Phase A (Quick Wins): Routing, `hnd1` Co-location, `relationJoins`, & Waterfall Elimination (`perf/phase-a-routing-and-db`)
 - **Branch:** `perf/phase-a-routing-and-db`

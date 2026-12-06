@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Calendar, Camera, Clock, MapPin } from "lucide-react";
 import { getCurrentUser } from "@/backend/auth/session";
 import { listWorkerAttendanceShifts } from "@/backend/services/attendance.service";
+import { PageBodySkeleton } from "@/frontend/components/layout/PageSkeleton";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +33,82 @@ function AttendanceStatusBadge({ status }: { status: string }) {
   );
 }
 
+async function AttendanceShiftList({
+  userId,
+  workerProfileId,
+}: {
+  userId: string;
+  workerProfileId?: string;
+}) {
+  const shifts = await listWorkerAttendanceShifts(userId, workerProfileId, {
+    includeSignedUrls: false,
+  });
+
+  if (shifts.length === 0) {
+    return (
+      <div className="rounded-[20px] border border-[#e5e7eb] bg-white p-10 text-center">
+        <Camera className="mx-auto h-8 w-8 text-[#9ca3af]" />
+        <h2 className="mt-3 font-heading text-lg font-semibold text-[#09090b]">
+          No accepted marketplace shifts yet
+        </h2>
+        <p className="mt-1 text-sm text-[#6b7280]">
+          Once an employer accepts your shift application, you can check in
+          and check out here.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {shifts.map((shift) => (
+        <article
+          key={shift.applicationId}
+          className="flex flex-col justify-between gap-4 rounded-[20px] border border-[#e5e7eb] bg-white p-5 sm:flex-row sm:items-center sm:p-6"
+        >
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-heading text-lg font-semibold text-[#09090b]">
+                {shift.jobTitle}
+              </h2>
+              <AttendanceStatusBadge status={shift.status} />
+            </div>
+            <p className="text-xs text-[#6b7280]">{shift.companyName}</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-[#374151]">
+              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                <Clock className="h-3.5 w-3.5 text-[#1d4ed8]" />
+                {new Date(shift.startAt).toLocaleString("en-MY", {
+                  timeZone: "Asia/Kuala_Lumpur",
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}{" "}
+                –{" "}
+                {new Date(shift.endAt).toLocaleTimeString("en-MY", {
+                  timeZone: "Asia/Kuala_Lumpur",
+                  timeStyle: "short",
+                })}{" "}
+                MYT
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 text-[#6b7280]" />
+                {shift.venue}
+              </span>
+            </div>
+          </div>
+
+          <Link
+            href={`/attendance/${shift.applicationId}`}
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#09090b] px-5 text-sm font-semibold text-white hover:bg-[#18181b]"
+          >
+            <Camera className="h-4 w-4" />
+            Open Check-In / Check-Out
+          </Link>
+        </article>
+      ))}
+    </div>
+  );
+}
+
 export default async function WorkerAttendanceListPage() {
   const user = await getCurrentUser();
 
@@ -40,10 +118,6 @@ export default async function WorkerAttendanceListPage() {
   if (user.role !== "WORKER") {
     redirect("/employer/jobs");
   }
-
-  const shifts = await listWorkerAttendanceShifts(user.id, user.workerProfile?.id, {
-    includeSignedUrls: false,
-  });
 
   return (
     <main className="min-h-screen bg-white">
@@ -71,65 +145,12 @@ export default async function WorkerAttendanceListPage() {
           </Link>
         </div>
 
-        {shifts.length === 0 ? (
-          <div className="rounded-[20px] border border-[#e5e7eb] bg-white p-10 text-center">
-            <Camera className="mx-auto h-8 w-8 text-[#9ca3af]" />
-            <h2 className="mt-3 font-heading text-lg font-semibold text-[#09090b]">
-              No accepted marketplace shifts yet
-            </h2>
-            <p className="mt-1 text-sm text-[#6b7280]">
-              Once an employer accepts your shift application, you can check in
-              and check out here.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {shifts.map((shift) => (
-              <article
-                key={shift.applicationId}
-                className="flex flex-col justify-between gap-4 rounded-[20px] border border-[#e5e7eb] bg-white p-5 sm:flex-row sm:items-center sm:p-6"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-heading text-lg font-semibold text-[#09090b]">
-                      {shift.jobTitle}
-                    </h2>
-                    <AttendanceStatusBadge status={shift.status} />
-                  </div>
-                  <p className="text-xs text-[#6b7280]">{shift.companyName}</p>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs text-[#374151]">
-                    <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-                      <Clock className="h-3.5 w-3.5 text-[#1d4ed8]" />
-                      {new Date(shift.startAt).toLocaleString("en-MY", {
-                        timeZone: "Asia/Kuala_Lumpur",
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}{" "}
-                      –{" "}
-                      {new Date(shift.endAt).toLocaleTimeString("en-MY", {
-                        timeZone: "Asia/Kuala_Lumpur",
-                        timeStyle: "short",
-                      })}{" "}
-                      MYT
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5 text-[#6b7280]" />
-                      {shift.venue}
-                    </span>
-                  </div>
-                </div>
-
-                <Link
-                  href={`/attendance/${shift.applicationId}`}
-                  className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#09090b] px-5 text-sm font-semibold text-white hover:bg-[#18181b]"
-                >
-                  <Camera className="h-4 w-4" />
-                  Open Check-In / Check-Out
-                </Link>
-              </article>
-            ))}
-          </div>
-        )}
+        <Suspense fallback={<PageBodySkeleton variant="list" />}>
+          <AttendanceShiftList
+            userId={user.id}
+            workerProfileId={user.workerProfile?.id}
+          />
+        </Suspense>
       </div>
     </main>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { startTransition, useState, type FormEvent } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/frontend/components/ui/input";
@@ -40,8 +40,8 @@ export function EmployerProfileForm({
     setSaving(true);
     try {
       await apiClient("/api/profile/employer", { method: "PUT", body: JSON.stringify(form) });
-      toast.success("Company profile saved.");
-      router.refresh();
+            toast.success("Company profile saved.");
+      startTransition(() => router.refresh());
     } catch (error) {
       toast.error(error instanceof ApiClientError ? error.message : "Unable to save profile.");
     } finally {

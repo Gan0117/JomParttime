@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { Check, Copy, ExternalLink, Eye, EyeOff, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/frontend/components/ui/switch";
@@ -55,8 +55,8 @@ export function PassportSettingsCard({
         method: "PATCH",
         body: JSON.stringify({ isPassportPublic: next }),
       });
-      toast.success(next ? "Your passport is now public." : "Your passport is now private.");
-      router.refresh();
+            toast.success(next ? "Your passport is now public." : "Your passport is now private.");
+      startTransition(() => router.refresh());
     } catch (error) {
       setVisible(!next);
       toast.error(error instanceof ApiClientError ? error.message : "Unable to update visibility.");
@@ -75,8 +75,8 @@ export function PassportSettingsCard({
         body: JSON.stringify({ [key]: next }),
       });
       const label = SECTION_TOGGLES.find((item) => item.key === key)?.label ?? "Section";
-      toast.success(next ? `${label} enabled.` : `${label} hidden from public view.`);
-      router.refresh();
+            toast.success(next ? `${label} enabled.` : `${label} hidden from public view.`);
+      startTransition(() => router.refresh());
     } catch (error) {
       setSections((curr) => ({ ...curr, [key]: prev }));
       toast.error(error instanceof ApiClientError ? error.message : "Unable to update section visibility.");

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { Flag, Lock, MessageSquareText, Star } from "lucide-react";
 import { ModerationQueuePanel } from "@/frontend/components/reviews/ModerationQueuePanel";
 import { ReportReviewDialog } from "@/frontend/components/reviews/ReportReviewDialog";
@@ -191,7 +191,7 @@ export function ReviewsWorkspace({
         ) : null}
 
         {tab === "moderation" && inbox.isModerator ? (
-          <ModerationQueuePanel onResolved={() => router.refresh()} />
+          <ModerationQueuePanel onResolved={() => startTransition(() => router.refresh())} />
         ) : null}
       </div>
 
@@ -202,7 +202,7 @@ export function ReviewsWorkspace({
         onOpenChange={(open) => !open && setReportingReview(null)}
         onReported={(updated) => {
           setReceivedList((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-          router.refresh();
+          startTransition(() => router.refresh());
         }}
       />
     </div>

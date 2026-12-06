@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type FormEvent } from "react";
+import { startTransition, useMemo, useState, type FormEvent } from "react";
 import { Loader2, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/frontend/components/ui/input";
@@ -105,8 +105,8 @@ export function JobForm({ job, onSaved, onCancel }: JobFormProps) {
       if (job) {
         await apiClient(`/api/jobs/${job.id}`, { method: "PUT", body: JSON.stringify(payload) });
         toast.success("Job updated.");
-        onSaved?.();
-        router.refresh();
+                onSaved?.();
+        startTransition(() => router.refresh());
       } else {
         const { job: created, jobs } = await apiClient<{
           job: EmployerJobDto;
