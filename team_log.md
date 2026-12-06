@@ -1,7 +1,7 @@
 # JomParttime — Team Implementation Log (`team_log.md`)
 
-**Last updated:** 2026-12-06 18:02 MYT  
-**Current Sprint / Phase:** Phase B Structural Fixes — Query Consolidation, Static `/`, `(dashboard)/bot` & Streaming (`perf/phase-b-structural-ssr`)  
+**Last updated:** 2026-12-06 19:23 MYT  
+**Current Sprint / Phase:** Brand Logo & Favicon Unification (`feat/update-brand-logo` → `main`)  
 **Build Status:** Passing (`npx prisma generate`, `npm test` 87/87, `npx tsc --noEmit`, `npm run lint`, `npm run build`)
 
 ## 1. Module Status Overview
@@ -131,6 +131,17 @@
 - **Route-Group Consolidation for `/bot` (Phase B):** Moved `app/bot/{page,loading}.tsx` into `app/(dashboard)/bot/{page,loading}.tsx` so `/bot` keeps the exact URL specified in `AGENTS.md §5.3` while sharing the persistent `app/(dashboard)/layout.tsx` `<AppShell>` (eliminating nav/`NotificationBell` remounts across `/bot ↔ /dashboard`).
 
 ## 7. Implementation History (Chronological Log)
+
+### 2026-12-06 19:23 MYT — Frontend Engineer — Brand Logo & Favicon Unification (`feat/update-brand-logo`)
+- **Branch:** `feat/update-brand-logo` → `main`
+- **Implemented:**
+  - `public/jomparttime-logo.svg`: Copied `frontend/src/assets/jomparttime-stacked-cobalt.svg` (`460×272`) as the public brand logo asset.
+  - `app/icon.svg`: Created a `128×128` Next.js App Router favicon featuring the `#1D4ED8` cobalt clock-`O` and `#F59E0B` amber hands emblem centered on a crisp white rounded square.
+  - `frontend/components/layout/BrandMark.tsx`: Replaced the old blue `"J"` square + plain text with `/jomparttime-logo.svg`, added `size?: "default" | "lg"` (`h-10 sm:h-11` for `64px` navbar, `h-14` for auth headers), `min-h-[44px] shrink-0`, `aria-label="JomParttime"`, and white pill wrapping (`rounded-xl bg-white px-2.5 py-1`) when `inverted` is passed.
+  - `app/(auth)/login/page.tsx` & `app/(auth)/register/page.tsx`: Replaced hardcoded dot + text brand links with `<BrandMark size="lg" className="mb-8" />`.
+- **Files Created:** `public/jomparttime-logo.svg`, `app/icon.svg`.
+- **Files Modified:** `frontend/components/layout/BrandMark.tsx`, `app/(auth)/login/page.tsx`, `app/(auth)/register/page.tsx`, `team_log.md`.
+- **Validation:** `npm test` (87/87 passed), `npx tsc --noEmit` (exit 0), `npm run lint` (exit 0), `npm run build` (exit 0).
 
 ### 2026-12-06 18:02 MYT — Antigravity — Phase B (Structural Fixes): Waterfall Collapse, Dashboard Consolidation, Static `/`, & Streaming (`perf/phase-b-structural-ssr`)
 - **Branch:** `perf/phase-b-structural-ssr` (branched from `main` after merging `perf/phase-a-routing-and-db`)
