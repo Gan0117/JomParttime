@@ -132,6 +132,15 @@
 
 ## 7. Implementation History (Chronological Log)
 
+### 2026-12-07 MYT — P2 — Consistent Light UI, New Logo & Full Click-Through QA
+- **Branch:** `main`
+- **Implemented:** Replaced the large obsidian (black) hero panels on the landing page, worker and employer dashboards and Work Passport with one shared light hero surface (white card, soft cobalt tint, cobalt primary buttons). Designed a new brand mark: cobalt rounded tile with a white "J" whose foot is a check tick (verified shift) plus an amber clock-in dot; `BrandMark` now pairs it with a live-text "JomParttime" wordmark (icon-only between `md` and `xl` so the in-app navbar never overflows). Fixed the employer job page keeping a stale title/times after "Edit details" was saved.
+- **Files Created:** `public/jomparttime-mark.svg`.
+- **Files Modified:** `app/icon.svg`, `frontend/components/layout/{BrandMark,TopNav,LandingPage,LandingAuthCta,WorkerDashboard,EmployerDashboard}.tsx`, `frontend/components/passport/PassportView.tsx`, `frontend/components/marketplace/EmployerJobManager.tsx`, `team_log.md`.
+- **Files Deleted:** `public/jomparttime-logo.svg` (replaced by the new mark).
+- **Validation:** Click-tested in the running app: login form, sign out, apply (with overlap acknowledgement), withdraw, application filters, notifications, passport visibility toggles, marketplace search, worker review submit, post shift (draft), edit, delete draft, accept, reject, PIC verify attendance. 85 internal links crawled across both roles, no errors. No horizontal overflow at 375 / 768 / 1024 / 1280px. `npx tsc --noEmit`, `npm run lint`, `npm test` (87/87), `npm run build` exit 0. Demo data restored with `npx prisma db seed`.
+- **Known Issues / Next Dependency:** The live camera viewfinder (P1 attendance) intentionally stays dark. Login and a few small toggles still use black buttons (small components, acceptable per review).
+
 ### 2026-12-07 MYT — P2 — Live Verification, Layout Fixes & Richer Demo Seed
 - **Branch:** `main`
 - **Implemented:** Verified in the running app: `JOB_FULL` / `JOB_ENDED` on accept, worker-review visibility (self/related employer 200, other worker 404 when reviews hidden), public passport 404 page. Checked every worker and employer view at 375px and 1024px for overflow. Fixed the top-nav user menu overflowing at 1024px (name now shows from `xl`), and the public passport stat labels being cut off on mobile. Extended the seed with 7 verified shifts spread Jul–Dec (both demo workers, mixed 2–5 star reviews in both directions), applications spread across the last 2 weeks, and 2 upcoming shifts (2/4 seats filled, 2 pending decisions) so every dashboard chart has data.

@@ -30,46 +30,45 @@ export function PassportHeroCard({ passport }: { passport: PublicPassportDto }) 
   ];
 
   return (
-    <section className="relative overflow-hidden rounded-[20px] bg-[#09090b] p-6 text-white sm:p-8">
+    <section className="relative overflow-hidden rounded-[20px] border border-[#dbe3f8] bg-[linear-gradient(135deg,#eef2ff_0%,#ffffff_55%,#ffffff_100%)] p-6 text-[#09090b] sm:p-8">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:18px_18px] [mask-image:linear-gradient(to_left,black,transparent_75%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(29,78,216,0.10)_1px,transparent_1px)] [background-size:18px_18px] [mask-image:linear-gradient(to_left,black,transparent_75%)]"
       />
       <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
           {worker.avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- avatar may be any Supabase public URL
-            <img src={worker.avatarUrl} alt="" className="h-20 w-20 shrink-0 rounded-full object-cover ring-4 ring-white/10" />
+            <img src={worker.avatarUrl} alt="" className="h-20 w-20 shrink-0 rounded-full object-cover ring-4 ring-[#dbeafe]" />
           ) : (
-            <div className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-[#1d4ed8] font-heading text-2xl font-bold ring-4 ring-white/10">
+            <div className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-[#1d4ed8] font-heading text-2xl font-bold text-white ring-4 ring-[#dbeafe]">
               {initials(worker.name)}
             </div>
           )}
           <div className="min-w-0">
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#86efac]">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#dcfce7] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#15803d]">
               <BadgeCheck className="h-3.5 w-3.5" />
               Verified on JomParttime
             </span>
             <h1 className="mt-2 break-words font-heading text-2xl font-bold tracking-[-0.025em] sm:text-[32px] sm:leading-[38px]">{worker.name}</h1>
-            <p className="mt-1 break-words text-sm text-[#d4d4d8] sm:text-base">{worker.headline ?? "Part-time professional"}</p>
+            <p className="mt-1 break-words text-sm text-[#4b5563] sm:text-base">{worker.headline ?? "Part-time professional"}</p>
           </div>
         </div>
         <figure className="flex flex-col items-center gap-1.5">
           <RingGauge
-            dark
             parts={[{ value: (reputation.averageRating ?? 0) / 5, color: "#f59e0b" }]}
             center={reputation.averageRating !== null ? reputation.averageRating.toFixed(1) : "—"}
             caption="out of 5"
             size={104}
             label={`Average employer rating ${reputation.averageRating ?? "not yet rated"} out of 5`}
           />
-          <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#d4d4d8]">Employer rating</figcaption>
+          <figcaption className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#6b7280]">Employer rating</figcaption>
         </figure>
       </div>
-      <dl className="relative mt-6 grid grid-cols-3 gap-2 border-t border-white/10 pt-5 sm:gap-3">
+      <dl className="relative mt-6 grid grid-cols-3 gap-2 border-t border-[#e5e7eb] pt-5 sm:gap-3">
         {stats.map(({ icon: Icon, label, value }) => (
           <div key={label} className="min-w-0">
-            <dt className="flex min-h-[2.5em] items-start gap-1.5 text-[10px] font-semibold uppercase leading-tight tracking-[0.06em] text-[#d4d4d8] sm:min-h-0 sm:items-center sm:text-[11px] sm:tracking-[0.08em]">
+            <dt className="flex min-h-[2.5em] items-start gap-1.5 text-[10px] font-semibold uppercase leading-tight tracking-[0.06em] text-[#4b5563] sm:min-h-0 sm:items-center sm:text-[11px] sm:tracking-[0.08em]">
               <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
               <span className="sm:truncate">{label}</span>
             </dt>

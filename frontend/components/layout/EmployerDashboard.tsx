@@ -23,50 +23,48 @@ export function EmployerDashboard({ data, companyName }: { data: EmployerDashboa
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-      <section className="relative overflow-hidden rounded-[20px] bg-[#09090b] p-6 text-white sm:p-8">
+      <section className="relative overflow-hidden rounded-[20px] border border-[#dbe3f8] bg-[linear-gradient(135deg,#eef2ff_0%,#ffffff_55%,#ffffff_100%)] p-6 text-[#09090b] sm:p-8">
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:18px_18px] [mask-image:linear-gradient(to_left,black,transparent_70%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(29,78,216,0.10)_1px,transparent_1px)] [background-size:18px_18px] [mask-image:linear-gradient(to_left,black,transparent_70%)]"
         />
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#d4d4d8]">Employer · {companyName ?? "Company"}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#4b5563]">Employer · {companyName ?? "Company"}</p>
             <h1 className="mt-1.5 font-heading text-2xl font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-[38px]">Shift operations</h1>
-            <p className="mt-1.5 max-w-md text-sm text-[#d4d4d8]">
+            <p className="mt-1.5 max-w-md text-sm text-[#4b5563]">
               {filled} of {seats} upcoming seats filled · {stats.pendingVerifications} attendance record
               {stats.pendingVerifications === 1 ? "" : "s"} waiting for you.
             </p>
-            <Link href="/employer/jobs/new" className="mt-4 inline-flex h-11 items-center gap-1.5 rounded-full bg-white px-5 text-sm font-semibold text-[#09090b] transition-colors hover:bg-[#f3f4f6]">
+            <Link href="/employer/jobs/new" className="mt-4 inline-flex h-11 items-center gap-1.5 rounded-full bg-[#1d4ed8] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1e40af]">
               <Plus className="h-4 w-4" />
               Post a shift
             </Link>
           </div>
           <div className="flex flex-wrap justify-center gap-3 sm:justify-start sm:gap-8">
-            <Link href="/employer/jobs" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-              <RingGauge dark parts={[{ value: seats ? filled / seats : 0, color: "#3b82f6" }]} center={pct(filled, seats)} caption="filled" size={96} className="h-20 w-20 sm:h-24 sm:w-24" label={`${filled} of ${seats} seats filled`} />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#d4d4d8] transition-colors group-hover:text-white">Seats</span>
+            <Link href="/employer/jobs" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-[#1d4ed8]/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d4ed8]">
+              <RingGauge parts={[{ value: seats ? filled / seats : 0, color: "#3b82f6" }]} center={pct(filled, seats)} caption="filled" size={96} className="h-20 w-20 sm:h-24 sm:w-24" label={`${filled} of ${seats} seats filled`} />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4b5563] transition-colors group-hover:text-[#1d4ed8]">Seats</span>
             </Link>
-            <Link href="#pending-verification" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            <Link href="#pending-verification" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-[#1d4ed8]/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d4ed8]">
               <RingGauge
-                dark
                 parts={[{ value: funnel.checkedOut ? funnel.verified / funnel.checkedOut : 0, color: "#22c55e" }]}
                 center={pct(funnel.verified, funnel.checkedOut)}
                 caption="verified"
                 size={96} className="h-20 w-20 sm:h-24 sm:w-24"
                 label={`${funnel.verified} of ${funnel.checkedOut} completed shifts verified`}
               />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#d4d4d8] transition-colors group-hover:text-white">Attendance</span>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4b5563] transition-colors group-hover:text-[#1d4ed8]">Attendance</span>
             </Link>
-            <Link href="/reviews" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            <Link href="/reviews" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-[#1d4ed8]/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d4ed8]">
               <RingGauge
-                dark
                 parts={[{ value: (data.averageReceived ?? 0) / 5, color: "#f59e0b" }]}
                 center={data.averageReceived !== null ? data.averageReceived.toFixed(1) : "—"}
                 caption={`${totalRatings} review${totalRatings === 1 ? "" : "s"}`}
                 size={96} className="h-20 w-20 sm:h-24 sm:w-24"
                 label={`Workers rate you ${data.averageReceived ?? "not yet"} out of 5`}
               />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#d4d4d8] transition-colors group-hover:text-white">Worker rating</span>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4b5563] transition-colors group-hover:text-[#1d4ed8]">Worker rating</span>
             </Link>
           </div>
         </div>

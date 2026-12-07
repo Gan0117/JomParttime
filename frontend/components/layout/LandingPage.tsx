@@ -90,17 +90,17 @@ export function LandingPage() {
         <main>
           {/* Hero — obsidian showcase */}
           <section className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-10 lg:px-8">
-            <div className="grid gap-8 overflow-hidden rounded-[20px] bg-[#09090b] p-6 sm:p-10 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:p-12">
+            <div className="grid gap-8 overflow-hidden rounded-[20px] border border-[#dbe3f8] bg-[linear-gradient(135deg,#eef2ff_0%,#ffffff_55%,#ffffff_100%)] p-6 sm:p-10 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:p-12">
               <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#27272a] bg-[#18181b] px-3 py-1 text-xs font-medium text-[#d4d4d8]">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#dbeafe] bg-white px-3 py-1 text-xs font-medium text-[#374151]">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
                   LinkedIn for Part-Timers in Malaysia
                 </span>
-                <h1 className="mt-5 font-heading text-[32px] font-bold leading-[38px] tracking-[-0.03em] text-white sm:text-[44px] sm:leading-[48px]">
+                <h1 className="mt-5 font-heading text-[32px] font-bold leading-[38px] tracking-[-0.03em] text-[#09090b] sm:text-[44px] sm:leading-[48px]">
                   Your Work. Your Word.{" "}
-                  <span className="text-[#818cf8]">Your Reputation.</span>
+                  <span className="text-[#1d4ed8]">Your Reputation.</span>
                 </h1>
-                <p className="mt-4 max-w-xl text-base leading-6 text-[#d4d4d8]">
+                <p className="mt-4 max-w-xl text-base leading-6 text-[#4b5563]">
                   Find shifts, capture WhatsApp and Telegram job offers with ILMU AI,
                   prove attendance with live-camera evidence, and turn every verified
                   shift into a Work Passport employers can trust.
@@ -109,30 +109,30 @@ export function LandingPage() {
               </div>
 
             {/* ILMU AI extraction example */}
-            <div className="rounded-[20px] border border-[#27272a] bg-[#18181b] p-5">
+            <div className="rounded-[20px] border border-[#e5e7eb] bg-white p-5 shadow-[0_8px_24px_rgba(29,78,216,0.08)]">
               <div className="flex items-center justify-between">
-                <EyebrowLabel dark>Example · JomParttime Bot</EyebrowLabel>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#6d6ce8]/15 px-2 py-0.5 text-[11px] font-medium text-[#a5b4fc]">
+                <EyebrowLabel>Example · JomParttime Bot</EyebrowLabel>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#eef2ff] px-2 py-0.5 text-[11px] font-medium text-[#4f46e5]">
                   <Sparkles className="h-3 w-3" />
                   ILMU AI
                 </span>
               </div>
               <div className="mt-4 flex items-start gap-2">
                 <MessageSquareText className="mt-1 h-4 w-4 shrink-0 text-[#a1a1aa]" />
-                <p className="rounded-2xl rounded-tl-md bg-[#27272a] px-3.5 py-2.5 text-sm text-[#f9fafb]">
+                <p className="rounded-2xl rounded-tl-md bg-[#f3f4f6] px-3.5 py-2.5 text-sm text-[#111827]">
                   esok 10am-6pm Mid Valley confirm ah, RM13/hr, black tee
                 </p>
               </div>
               <dl className="mt-4 grid grid-cols-2 gap-2">
                 {EXTRACTED_FIELDS.map(([label, value]) => (
-                  <div key={label} className="rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2">
-                    <dt className="text-[11px] uppercase tracking-[0.08em] text-[#a1a1aa]">{label}</dt>
-                    <dd className="mt-0.5 text-sm font-medium tabular-nums text-white">{value}</dd>
+                  <div key={label} className="rounded-xl border border-[#e5e7eb] bg-[#f9fafb] px-3 py-2">
+                    <dt className="text-[11px] uppercase tracking-[0.08em] text-[#6b7280]">{label}</dt>
+                    <dd className="mt-0.5 text-sm font-medium tabular-nums text-[#09090b]">{value}</dd>
                   </div>
                 ))}
-                <div className="rounded-xl border border-[#fde68a]/30 bg-[#d97706]/10 px-3 py-2">
-                  <dt className="text-[11px] uppercase tracking-[0.08em] text-[#fbbf24]">Status</dt>
-                  <dd className="mt-0.5 text-sm font-medium text-[#fde68a]">Needs your confirm</dd>
+                <div className="rounded-xl border border-[#fde68a] bg-[#fffbeb] px-3 py-2">
+                  <dt className="text-[11px] uppercase tracking-[0.08em] text-[#b45309]">Status</dt>
+                  <dd className="mt-0.5 text-sm font-medium text-[#92400e]">Needs your confirm</dd>
                 </div>
               </dl>
             </div>

@@ -42,6 +42,18 @@ export function EmployerJobManager({ job, applicants }: { job: EmployerJobDto; a
   const router = useRouter();
   const [localJob, setLocalJob] = useState(job);
   const [localApplicants, setLocalApplicants] = useState(applicants);
+  // Re-sync optimistic copies when router.refresh() delivers fresh server props
+  // (e.g. after "Edit details" is saved), otherwise the old title/times stick.
+  const [syncedJob, setSyncedJob] = useState(job);
+  const [syncedApplicants, setSyncedApplicants] = useState(applicants);
+  if (job !== syncedJob) {
+    setSyncedJob(job);
+    setLocalJob(job);
+  }
+  if (applicants !== syncedApplicants) {
+    setSyncedApplicants(applicants);
+    setLocalApplicants(applicants);
+  }
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
 

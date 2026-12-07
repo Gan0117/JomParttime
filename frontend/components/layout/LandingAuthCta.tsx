@@ -73,7 +73,7 @@ export function LandingHeroActions() {
     <div className="mt-7 flex flex-col gap-3 sm:flex-row">
       <Link
         href={primaryCta.href}
-        className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-[#09090b] hover:bg-[#f3f4f6]"
+        className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#1d4ed8] px-6 text-sm font-semibold text-white hover:bg-[#1e40af]"
       >
         {primaryCta.label}
         <ArrowRight className="h-4 w-4" />
@@ -81,7 +81,7 @@ export function LandingHeroActions() {
       {signedIn ? null : (
         <Link
           href="/login"
-          className="inline-flex h-12 items-center justify-center rounded-full border border-[#27272a] px-6 text-sm font-semibold text-white hover:bg-[#18181b]"
+          className="inline-flex h-12 items-center justify-center rounded-full border border-[#d1d5db] bg-white px-6 text-sm font-semibold text-[#09090b] hover:bg-[#f3f4f6]"
         >
           I already have an account
         </Link>

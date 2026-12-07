@@ -20,31 +20,30 @@ export function WorkerDashboard({ data, fullName }: { data: WorkerDashboardDto; 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
       {/* Hero: identity + three headline rings */}
-      <section className="relative overflow-hidden rounded-[20px] bg-[#09090b] p-6 text-white sm:p-8">
+      <section className="relative overflow-hidden rounded-[20px] border border-[#dbe3f8] bg-[linear-gradient(135deg,#eef2ff_0%,#ffffff_55%,#ffffff_100%)] p-6 text-[#09090b] sm:p-8">
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:18px_18px] [mask-image:linear-gradient(to_left,black,transparent_70%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(29,78,216,0.10)_1px,transparent_1px)] [background-size:18px_18px] [mask-image:linear-gradient(to_left,black,transparent_70%)]"
         />
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#d4d4d8]">Worker dashboard</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#4b5563]">Worker dashboard</p>
             <h1 className="mt-1.5 break-words font-heading text-2xl font-bold tracking-[-0.02em] sm:text-[32px] sm:leading-[38px]">
               Welcome back, {firstName}
             </h1>
-            <p className="mt-1.5 max-w-md text-sm text-[#d4d4d8]">
+            <p className="mt-1.5 max-w-md text-sm text-[#4b5563]">
               {stats.confirmedCommitments
                 ? `${stats.confirmedCommitments} confirmed shift${stats.confirmedCommitments === 1 ? "" : "s"} ahead. Every verified one grows your Work Passport.`
                 : "No shifts booked yet. Find one in the marketplace and start your verified record."}
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-3 sm:justify-start sm:gap-8">
-            <Link href="/passport" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-              <RingGauge dark value={data.passport.completion.percent / 100} center={`${data.passport.completion.percent}%`} caption="complete" size={96} className="h-20 w-20 sm:h-24 sm:w-24" label={`Passport ${data.passport.completion.percent}% complete`} />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#d4d4d8] transition-colors group-hover:text-white">Passport</span>
+            <Link href="/passport" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-[#1d4ed8]/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d4ed8]">
+              <RingGauge value={data.passport.completion.percent / 100} center={`${data.passport.completion.percent}%`} caption="complete" size={96} className="h-20 w-20 sm:h-24 sm:w-24" label={`Passport ${data.passport.completion.percent}% complete`} />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4b5563] transition-colors group-hover:text-[#1d4ed8]">Passport</span>
             </Link>
-            <Link href="/reviews" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            <Link href="/reviews" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-[#1d4ed8]/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d4ed8]">
               <RingGauge
-                dark
                 value={(reputation.averageRating ?? 0) / 5}
                 parts={[{ value: (reputation.averageRating ?? 0) / 5, color: "#f59e0b" }]}
                 center={reputation.averageRating !== null ? reputation.averageRating.toFixed(1) : "—"}
@@ -52,18 +51,17 @@ export function WorkerDashboard({ data, fullName }: { data: WorkerDashboardDto; 
                 size={96} className="h-20 w-20 sm:h-24 sm:w-24"
                 label={`Average rating ${reputation.averageRating ?? "none"} out of 5`}
               />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#d4d4d8] transition-colors group-hover:text-white">Rating</span>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4b5563] transition-colors group-hover:text-[#1d4ed8]">Rating</span>
             </Link>
-            <Link href="/applications" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            <Link href="/applications" className="group flex flex-col items-center gap-1.5 rounded-2xl p-1.5 transition-colors hover:bg-[#1d4ed8]/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d4ed8]">
               <RingGauge
-                dark
                 parts={[{ value: totalApps ? applicationMix.accepted / totalApps : 0, color: "#22c55e" }]}
                 center={totalApps ? `${Math.round((applicationMix.accepted / totalApps) * 100)}%` : "—"}
                 caption="selected"
                 size={96} className="h-20 w-20 sm:h-24 sm:w-24"
                 label={`${applicationMix.accepted} of ${totalApps} applications selected`}
               />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#d4d4d8] transition-colors group-hover:text-white">Hit rate</span>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#4b5563] transition-colors group-hover:text-[#1d4ed8]">Hit rate</span>
             </Link>
           </div>
         </div>
