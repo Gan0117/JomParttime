@@ -868,7 +868,9 @@ export async function updateApplicationStatus(
       id: true,
       status: true,
       workerId: true,
-      job: { select: { id: true, employerId: true, status: true, startAt: true, endAt: true } },
+      job: {
+        select: { id: true, employerId: true, status: true, startAt: true, endAt: true, requiredWorkers: true },
+      },
       attendance: { select: { status: true } },
     },
   });
@@ -915,6 +917,17 @@ export async function updateApplicationStatus(
         `Cannot change a ${application.status} application to ${input.status}.`,
         409
       );
+    }
+    if (input.status === "ACCEPTED" && application.status !== "ACCEPTED") {
+      if (application.job.endAt <= new Date()) {
+        throw new AuthError("JOB_ENDED", "This shift has already ended.", 409);
+      }
+      const accepted = await prisma.application.count({
+        where: { jobId: application.job.id, status: "ACCEPTED" },
+      });
+      if (accepted >= application.job.requiredWorkers) {
+        throw new AuthError("JOB_FULL", "All spots for this shift are filled.", 409);
+      }
     }
     if (input.status === "ACCEPTED" && !input.acknowledgeConflict) {
       const { conflicts } = await detectConflicts(

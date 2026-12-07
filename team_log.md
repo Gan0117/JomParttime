@@ -132,6 +132,15 @@
 
 ## 7. Implementation History (Chronological Log)
 
+### 2026-12-07 MYT — P2 — FR/NFR Audit Fixes
+- **Branch:** `main`
+- **Implemented:** Full-system FR/NFR audit of P2 areas. Enforced `requiredWorkers` capacity and ended-shift guard on application acceptance (FR-03.8, §20.6); restricted `GET /api/reviews/worker/[workerId]` to self, related employers, or public passports with reviews shown (FR-08.7, §19.2); added error boundary and loading skeleton to the public passport page.
+- **Files Created:** `app/passport/public/[token]/error.tsx`, `app/passport/public/[token]/loading.tsx`.
+- **Files Modified:** `backend/services/job.service.ts`, `app/api/reviews/worker/[workerId]/route.ts`, `team_log.md`.
+- **API / Schema / Env Changes:** New 409 codes `JOB_FULL`, `JOB_ENDED`; worker reviews endpoint may now return 404.
+- **Validation:** `npx tsc --noEmit`, `npm run lint`, `npm test` (87/87), `npm run build` all exit 0; `prisma migrate status` up to date.
+- **Known Issues / Next Dependency:** No rate limiting repo-wide (NFR "where practical") — flag for P1.
+
 ### 2026-12-06 19:23 MYT — Frontend Engineer — Brand Logo & Favicon Unification (`feat/update-brand-logo`)
 - **Branch:** `feat/update-brand-logo` → `main`
 - **Implemented:**
