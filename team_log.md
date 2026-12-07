@@ -132,6 +132,11 @@
 
 ## 7. Implementation History (Chronological Log)
 
+### 2026-12-07 MYT — P2 — Revert to Original Stacked Cobalt Logo
+- **Branch:** `main`
+- **Implemented:** Per team review, restored the original stacked cobalt JomParttime logo (`public/jomparttime-logo.svg`, `app/icon.svg`, `BrandMark`, `TopNav`) and removed the J-check mark. Light hero surfaces from the previous entry are kept.
+- **Validation:** `npx tsc --noEmit`, `npm run lint` exit 0; no horizontal overflow in the employer top bar at 1024px.
+
 ### 2026-12-07 MYT — P2 — Consistent Light UI, New Logo & Full Click-Through QA
 - **Branch:** `main`
 - **Implemented:** Replaced the large obsidian (black) hero panels on the landing page, worker and employer dashboards and Work Passport with one shared light hero surface (white card, soft cobalt tint, cobalt primary buttons). Designed a new brand mark: cobalt rounded tile with a white "J" whose foot is a check tick (verified shift) plus an amber clock-in dot; `BrandMark` now pairs it with a live-text "JomParttime" wordmark (icon-only between `md` and `xl` so the in-app navbar never overflows). Fixed the employer job page keeping a stale title/times after "Edit details" was saved.
