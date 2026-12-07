@@ -132,6 +132,14 @@
 
 ## 7. Implementation History (Chronological Log)
 
+### 2026-12-07 MYT — P2 — Live Verification, Layout Fixes & Richer Demo Seed
+- **Branch:** `main`
+- **Implemented:** Verified in the running app: `JOB_FULL` / `JOB_ENDED` on accept, worker-review visibility (self/related employer 200, other worker 404 when reviews hidden), public passport 404 page. Checked every worker and employer view at 375px and 1024px for overflow. Fixed the top-nav user menu overflowing at 1024px (name now shows from `xl`), and the public passport stat labels being cut off on mobile. Extended the seed with 7 verified shifts spread Jul–Dec (both demo workers, mixed 2–5 star reviews in both directions), applications spread across the last 2 weeks, and 2 upcoming shifts (2/4 seats filled, 2 pending decisions) so every dashboard chart has data.
+- **Files Modified:** `prisma/seed.ts`, `frontend/components/layout/UserMenu.tsx`, `frontend/components/passport/PassportView.tsx`, `team_log.md`.
+- **API / Schema / Env Changes:** None. Seed re-run on live DB (idempotent upserts).
+- **Validation:** `npx tsc --noEmit`, `npm run lint`, `npm test` (87/87) exit 0; `npx prisma db seed` exit 0.
+- **Known Issues / Next Dependency:** Seed dates are relative to the run day — re-run `npx prisma db seed` right before the demo so "tomorrow" shifts are not in the past.
+
 ### 2026-12-07 MYT — P2 — FR/NFR Audit Fixes
 - **Branch:** `main`
 - **Implemented:** Full-system FR/NFR audit of P2 areas. Enforced `requiredWorkers` capacity and ended-shift guard on application acceptance (FR-03.8, §20.6); restricted `GET /api/reviews/worker/[workerId]` to self, related employers, or public passports with reviews shown (FR-08.7, §19.2); added error boundary and loading skeleton to the public passport page.

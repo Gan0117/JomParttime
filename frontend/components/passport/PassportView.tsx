@@ -69,9 +69,9 @@ export function PassportHeroCard({ passport }: { passport: PublicPassportDto }) 
       <dl className="relative mt-6 grid grid-cols-3 gap-2 border-t border-white/10 pt-5 sm:gap-3">
         {stats.map(({ icon: Icon, label, value }) => (
           <div key={label} className="min-w-0">
-            <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#d4d4d8]">
-              <Icon className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{label}</span>
+            <dt className="flex min-h-[2.5em] items-start gap-1.5 text-[10px] font-semibold uppercase leading-tight tracking-[0.06em] text-[#d4d4d8] sm:min-h-0 sm:items-center sm:text-[11px] sm:tracking-[0.08em]">
+              <Icon className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
+              <span className="sm:truncate">{label}</span>
             </dt>
             <dd className="mt-1 font-heading text-2xl font-bold tabular-nums sm:text-[28px]">{value}</dd>
           </div>

@@ -965,6 +965,263 @@ async function main() {
     status: JobStatus.DRAFT,
   });
 
+  // 9. Visualisation-rich history: verified shifts spread across months with
+  //    varied ratings (both directions), applications spread over the last two
+  //    weeks, and upcoming shifts with partially filled seats + a pending decision.
+  type HistoryReview = { rating: number; tags: string[]; comment: string };
+  const historyBase = {
+    category: "Event Crew",
+    dressCode: "Black tee, dark jeans, covered shoes",
+    instructions: "Report to the PIC at the event counter 15 minutes before shift.",
+  };
+  const historyShifts: Array<{
+    id: string;
+    title: string;
+    venue: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+    day: number;
+    startHour: number;
+    endHour: number;
+    hourlyRate: string;
+    worker: "aina" | "crew";
+    picReview: HistoryReview;
+    workerReview: HistoryReview;
+  }> = [
+    {
+      id: "demo-hist-bukitjalil-run",
+      title: "Bukit Jalil Charity Run Marshal",
+      venue: "Bukit Jalil National Stadium",
+      address: "Bukit Jalil, 57000 Kuala Lumpur",
+      latitude: 3.0548,
+      longitude: 101.6911,
+      day: -140,
+      startHour: 6,
+      endHour: 12,
+      hourlyRate: "15.00",
+      worker: "aina",
+      picReview: { rating: 4, tags: ["Punctual", "Team Player"], comment: "Reliable marshal on a long route, kept runners safe at the water station." },
+      workerReview: { rating: 4, tags: ["Clear Briefing", "Fair Treatment"], comment: "Briefing was clear; breakfast came a little late." },
+    },
+    {
+      id: "demo-hist-mitec-bookfair",
+      title: "MITEC Book Fair Cashier Assistant",
+      venue: "MITEC, Kuala Lumpur",
+      address: "Jalan Dutamas 2, 50480 Kuala Lumpur",
+      latitude: 3.1847,
+      longitude: 101.6655,
+      day: -110,
+      startHour: 10,
+      endHour: 18,
+      hourlyRate: "14.00",
+      worker: "aina",
+      picReview: { rating: 5, tags: ["Reliable", "Good Communication", "Fast Learner"], comment: "Picked up the POS system in minutes and handled the weekend crowd." },
+      workerReview: { rating: 3, tags: ["Accurate Job Info"], comment: "Job was as described, but payment took two weeks." },
+    },
+    {
+      id: "demo-hist-ioi-merdeka",
+      title: "IOI City Merdeka Roadshow Crew",
+      venue: "IOI City Mall, Putrajaya",
+      address: "Lebuh IRC, 62502 Putrajaya",
+      latitude: 2.9708,
+      longitude: 101.7138,
+      day: -80,
+      startHour: 11,
+      endHour: 19,
+      hourlyRate: "15.00",
+      worker: "aina",
+      picReview: { rating: 4, tags: ["Professional", "Proactive"], comment: "Engaged shoppers well at the games booth." },
+      workerReview: { rating: 5, tags: ["Prompt Payment", "Responsive PIC"], comment: "Paid the same week and the PIC was always reachable." },
+    },
+    {
+      id: "demo-hist-pavilion-xmas",
+      title: "Pavilion KL Christmas Light-Up Usher",
+      venue: "Pavilion Kuala Lumpur",
+      address: "168 Jalan Bukit Bintang, 55100 Kuala Lumpur",
+      latitude: 3.149,
+      longitude: 101.7134,
+      day: -18,
+      startHour: 16,
+      endHour: 22,
+      hourlyRate: "17.00",
+      worker: "aina",
+      picReview: { rating: 5, tags: ["Punctual", "Zero FFK"], comment: "Managed the queue barrier perfectly during the light-up countdown." },
+      workerReview: { rating: 4, tags: ["Organised Event"], comment: "Well organised event, short breaks though." },
+    },
+    {
+      id: "demo-hist-crew-trx",
+      title: "TRX Exchange Product Sampling Crew",
+      venue: "The Exchange TRX",
+      address: "Persiaran TRX, 55188 Kuala Lumpur",
+      latitude: 3.1424,
+      longitude: 101.7188,
+      day: -60,
+      startHour: 12,
+      endHour: 20,
+      hourlyRate: "16.00",
+      worker: "crew",
+      picReview: { rating: 3, tags: ["Team Player"], comment: "Good with the team, but arrived 15 minutes late." },
+      workerReview: { rating: 4, tags: ["Clear Briefing", "Professional"], comment: "Organised briefing and fair breaks." },
+    },
+    {
+      id: "demo-hist-crew-klcc-auto",
+      title: "KLCC Auto Show Registration Crew",
+      venue: "Kuala Lumpur Convention Centre (KLCC)",
+      address: "Kuala Lumpur City Centre, 50088 Kuala Lumpur",
+      latitude: 3.1536,
+      longitude: 101.7133,
+      day: -28,
+      startHour: 9,
+      endHour: 17,
+      hourlyRate: "16.00",
+      worker: "crew",
+      picReview: { rating: 4, tags: ["Punctual", "Reliable"], comment: "Steady and accurate at the registration desk." },
+      workerReview: { rating: 2, tags: ["Accurate Job Info"], comment: "Shift ran an hour over without notice." },
+    },
+    {
+      id: "demo-hist-crew-sunway-lagoon",
+      title: "Sunway Lagoon Night Event Crew",
+      venue: "Sunway Lagoon",
+      address: "3 Jalan PJS 11/11, 47500 Petaling Jaya",
+      latitude: 3.0697,
+      longitude: 101.6071,
+      day: -12,
+      startHour: 17,
+      endHour: 23,
+      hourlyRate: "18.00",
+      worker: "crew",
+      picReview: { rating: 5, tags: ["Proactive", "Good Communication"], comment: "Took initiative during the rain delay and redirected guests." },
+      workerReview: { rating: 5, tags: ["Prompt Payment", "Fair Treatment"], comment: "Great PIC, paid on the night." },
+    },
+  ];
+
+  for (const [index, shift] of historyShifts.entries()) {
+    const startAt = mytDate(shift.day, shift.startHour);
+    const endAt = mytDate(shift.day, shift.endHour);
+    const hours = shift.endHour - shift.startHour;
+    const job = await upsertJob(empId, {
+      ...historyBase,
+      id: shift.id,
+      title: shift.title,
+      description: `${shift.title} at ${shift.venue}.`,
+      venue: shift.venue,
+      address: shift.address,
+      latitude: shift.latitude,
+      longitude: shift.longitude,
+      startAt,
+      endAt,
+      hourlyRate: shift.hourlyRate,
+      totalPayment: (Number(shift.hourlyRate) * hours).toFixed(2),
+      requiredWorkers: 4,
+      status: JobStatus.CLOSED,
+    });
+    const shiftWorkerId = shift.worker === "aina" ? workerId : crewId;
+    const workerUserId = shift.worker === "aina" ? demoWorkerUser.id : demoCrewUser.id;
+    const appliedAt = mytDate(shift.day - 5 - (index % 3), 20);
+    const app = await prisma.application.upsert({
+      where: { jobId_workerId: { jobId: job.id, workerId: shiftWorkerId } },
+      update: { status: ApplicationStatus.ACCEPTED, appliedAt },
+      create: { jobId: job.id, workerId: shiftWorkerId, status: ApplicationStatus.ACCEPTED, appliedAt },
+    });
+    const attendanceData = {
+      workerId: shiftWorkerId,
+      status: AttendanceStatus.VERIFIED,
+      checkInAt: startAt,
+      checkOutAt: endAt,
+      checkInVenue: shift.venue,
+      checkOutVenue: shift.venue,
+      verifiedHours: hours.toFixed(2),
+      verificationStatus: AttendanceVerificationStatus.VERIFIED,
+      verifiedByUserId: demoEmployerUser.id,
+      verifiedAt: endAt,
+      verificationNote: "Verified by PIC Hafiz Rahman",
+    };
+    const att = await prisma.attendance.upsert({
+      where: { applicationId: app.id },
+      update: attendanceData,
+      create: { applicationId: app.id, ...attendanceData },
+    });
+    const reviews = [
+      { direction: ReviewDirection.EMPLOYER_TO_WORKER, authorUserId: demoEmployerUser.id, review: shift.picReview },
+      { direction: ReviewDirection.WORKER_TO_EMPLOYER, authorUserId: workerUserId, review: shift.workerReview },
+    ];
+    for (const { direction, authorUserId, review } of reviews) {
+      await prisma.review.upsert({
+        where: { attendanceId_direction: { attendanceId: att.id, direction } },
+        update: { authorUserId, rating: review.rating, tags: review.tags, comment: review.comment, isPublished: true },
+        create: {
+          attendanceId: att.id,
+          applicationId: app.id,
+          authorUserId,
+          workerId: shiftWorkerId,
+          employerId: empId,
+          direction,
+          rating: review.rating,
+          tags: review.tags,
+          comment: review.comment,
+          isPublished: true,
+        },
+      });
+    }
+  }
+
+  // Upcoming shifts: one partially filled (2/4), one with pending decisions.
+  const upcomingBase = {
+    ...historyBase,
+    category: "Promoter",
+    requiredWorkers: 4,
+    status: JobStatus.OPEN,
+  };
+  const bangsarJob = await upsertJob(empId, {
+    ...upcomingBase,
+    id: "demo-upcoming-bangsar-market",
+    title: "Bangsar Village Weekend Market Promoter",
+    description: "Promote artisan food stalls and hand out tasting vouchers.",
+    venue: "Bangsar Village",
+    address: "1 Jalan Telawi 1, Bangsar Baru, 59100 Kuala Lumpur",
+    latitude: 3.1301,
+    longitude: 101.6709,
+    startAt: mytDate(5, 10),
+    endAt: mytDate(5, 18),
+    hourlyRate: "16.00",
+    totalPayment: "128.00",
+  });
+  const ttdiJob = await upsertJob(empId, {
+    ...upcomingBase,
+    id: "demo-upcoming-ttdi-fun-run",
+    title: "TTDI Park Family Fun Run Crew",
+    description: "Registration and water-station crew for a family fun run.",
+    venue: "Taman Tun Dr Ismail Park",
+    address: "Jalan Tun Mohd Fuad, TTDI, 60000 Kuala Lumpur",
+    latitude: 3.1442,
+    longitude: 101.6247,
+    startAt: mytDate(6, 6),
+    endAt: mytDate(6, 12),
+    hourlyRate: "15.00",
+    totalPayment: "90.00",
+  });
+  const upcomingApplications = [
+    { jobId: bangsarJob.id, worker: workerId, status: ApplicationStatus.ACCEPTED, appliedAt: mytDate(-9, 21) },
+    { jobId: bangsarJob.id, worker: crewId, status: ApplicationStatus.ACCEPTED, appliedAt: mytDate(-6, 13) },
+    { jobId: ttdiJob.id, worker: workerId, status: ApplicationStatus.PENDING, appliedAt: mytDate(-2, 9) },
+    { jobId: ttdiJob.id, worker: crewId, status: ApplicationStatus.PENDING, appliedAt: mytDate(-1, 18) },
+  ];
+  for (const item of upcomingApplications) {
+    const app = await prisma.application.upsert({
+      where: { jobId_workerId: { jobId: item.jobId, workerId: item.worker } },
+      update: { status: item.status, appliedAt: item.appliedAt },
+      create: { jobId: item.jobId, workerId: item.worker, status: item.status, appliedAt: item.appliedAt },
+    });
+    if (item.status === ApplicationStatus.ACCEPTED) {
+      await prisma.attendance.upsert({
+        where: { applicationId: app.id },
+        update: { workerId: item.worker, status: AttendanceStatus.NOT_STARTED },
+        create: { applicationId: app.id, workerId: item.worker, status: AttendanceStatus.NOT_STARTED },
+      });
+    }
+  }
+
   console.log(
     "Seeded legacy accounts, showcase demo accounts (demo-worker, demo-employer, demo-crew), verified shifts, reviews, captures, and draft job."
   );

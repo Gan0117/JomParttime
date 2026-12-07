@@ -76,7 +76,7 @@ export function UserMenu({ role, displayName, subtitle }: UserMenuProps) {
         <span className="grid h-8 w-8 place-items-center rounded-full bg-[#eef2ff] text-xs font-semibold text-[#1d4ed8]">
           {initialsOf(displayName)}
         </span>
-        <span className="hidden max-w-[140px] truncate lg:inline">{displayName}</span>
+        <span className="hidden max-w-[140px] truncate xl:inline">{displayName}</span>
         <ChevronDown className="h-4 w-4 text-[#6b7280]" />
       </button>
 
